@@ -1,0 +1,43 @@
+{
+  "synthetic": true,
+  "note": "Hand-written to match demo/fixtures so the scorer can be exercised without network access. These are recorded demo runs, not harvested failures, and must not be reported as model accuracy.",
+  "generated_at": "2026-12-03T00:00:00+00:00",
+  "repos": ["acme/pricing-service", "acme/catalog-service"],
+  "cases": [
+    {
+      "id": "acme__pricing-service-4821",
+      "repo": "acme/pricing-service",
+      "run_id": 4821,
+      "workflow": "ci",
+      "branch": "fix/quote-rounding",
+      "failed_sha": "9f2c1ab7d3e4f50617283940a5b6c7d8e9f0011235",
+      "fixed_sha": "9f2c1ab7d3e4f50617283940a5b6c7d8e9f0011235",
+      "category": "logic",
+      "failing_jobs": ["unit-tests (3.12)"],
+      "ground_truth_files": ["app/pricing.py"],
+      "ground_truth_test_files": ["tests/test_pricing.py"],
+      "ground_truth_tests": [
+        "tests/test_pricing.py::test_apply_discount_rounds_to_nearest_cent"
+      ]
+    },
+    {
+      "id": "acme__catalog-service-4822",
+      "repo": "acme/catalog-service",
+      "run_id": 4822,
+      "workflow": "ci",
+      "branch": "feature/catalog-pages",
+      "failed_sha": "c4d81f20a7b3c9d1e5f60718293a4b5c6d7e8f9012",
+      "fixed_sha": "c4d81f20a7b3c9d1e5f60718293a4b5c6d7e8f9012",
+      "category": "logic",
+      "failing_jobs": ["unit-tests (3.12)"],
+      "ground_truth_files": ["app/pagination.py"],
+      "ground_truth_test_files": ["tests/test_pagination.py"],
+      "ground_truth_tests": [
+        "tests/test_pagination.py::test_first_page_starts_at_the_beginning",
+        "tests/test_pagination.py::test_second_page_returns_the_next_slice",
+        "tests/test_pagination.py::test_last_page_is_partial"
+      ]
+    }
+  ],
+  "skipped": []
+}

@@ -1,0 +1,72 @@
+{
+  "repositories": {
+    "acme/pricing-service": {
+      "workspace": "demo/sample_repo",
+      "runs": {
+        "4821": {
+          "title": "Discount totals truncate instead of rounding to the nearest cent",
+          "workflow_name": "ci",
+          "conclusion": "failure",
+          "branch": "fix/quote-rounding",
+          "head_sha": "9f2c1ab7d3e4f50617283940a5b6c7d8e9f0011235",
+          "pr_number": 87,
+          "pr_title": "Switch cent totals to integer arithmetic",
+          "failed_jobs": ["unit-tests (3.12)"],
+          "changed_files": [
+            {
+              "filename": "app/pricing.py",
+              "status": "modified",
+              "additions": 12,
+              "deletions": 3
+            },
+            {
+              "filename": "tests/test_pricing.py",
+              "status": "modified",
+              "additions": 18,
+              "deletions": 0
+            }
+          ],
+          "log_file": "run_4821.log",
+          "diff_file": "run_4821.diff",
+          "patch_file": "run_4821.patch",
+          "patch_target": "app/pricing.py",
+          "expected_failing_test": "tests/test_pricing.py::test_apply_discount_rounds_to_nearest_cent"
+        }
+      }
+    },
+    "acme/catalog-service": {
+      "workspace": "demo/sample_repo_pagination",
+      "runs": {
+        "4822": {
+          "title": "Page 1 returns the second page's slice",
+          "workflow_name": "ci",
+          "conclusion": "failure",
+          "branch": "feature/catalog-pages",
+          "head_sha": "c4d81f20a7b3c9d1e5f60718293a4b5c6d7e8f9012",
+          "pr_number": 142,
+          "pr_title": "Add paging to the catalog listing",
+          "failed_jobs": ["unit-tests (3.12)"],
+          "changed_files": [
+            {
+              "filename": "app/pagination.py",
+              "status": "modified",
+              "additions": 21,
+              "deletions": 0
+            },
+            {
+              "filename": "tests/test_pagination.py",
+              "status": "modified",
+              "additions": 14,
+              "deletions": 2
+            }
+          ],
+          "log_file": "run_4822.log",
+          "diff_file": "run_4822.diff",
+          "patch_file": "run_4822.patch",
+          "patch_target": "app/pagination.py",
+          "expected_failing_test": "tests/test_pagination.py::test_first_page_starts_at_the_beginning"
+        }
+      }
+    }
+  }
+}

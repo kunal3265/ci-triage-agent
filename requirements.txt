@@ -1,0 +1,10 @@
+fastapi==0.165.0
+uvicorn==0.55.0
+pydantic==2.14.4
+pydantic-settings==2.16.3
+python-dotenv==1.2.4
+httpx==0.29.0
+PyGithub==2.10.0
+docker==7.2.0
+openai==3.62.2
+openai-agents==0.26.2

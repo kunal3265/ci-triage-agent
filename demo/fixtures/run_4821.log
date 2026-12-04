@@ -1,0 +1,56 @@
+2026-11-18T09:14:01.8823110Z Current runner version: '2.319.1'
+2026-11-18T09:14:01.8841204Z ##[group]Operating System
+2026-11-18T09:14:01.8842001Z Ubuntu
+2026-11-18T09:14:01.8842455Z 24.04.1
+2026-11-18T09:14:01.8842901Z LTS
+2026-11-18T09:14:01.8843340Z ##[endgroup]
+2026-11-18T09:14:01.8843798Z ##[group]Runner Image
+2026-11-18T09:14:01.8844211Z ubuntu-24.04
+2026-11-18T09:14:01.8844622Z ##[endgroup]
+2026-11-18T09:14:02.0119002Z ##[group]Run actions/checkout@v4
+2026-11-18T09:14:02.0120044Z with:
+2026-11-18T09:14:02.0120987Z   repository: acme/pricing-service
+2026-11-18T09:14:02.0121922Z   ref: refs/pull/87/merge
+2026-11-18T09:14:02.0122855Z ##[endgroup]
+2026-11-18T09:14:02.4118221Z Syncing repository: acme/pricing-service
+2026-11-18T09:14:02.4120331Z Getting Git version info
+2026-11-18T09:14:02.5098771Z Fetching the repository
+2026-11-18T09:14:03.1044771Z * [new ref]         refs/pull/87/merge -> refs/pull/87/merge
+2026-11-18T09:14:03.2110044Z Checking out the ref
+2026-11-18T09:14:03.3301882Z HEAD is now at 9f2c1ab Merge 3a1f0c9 into 41bd2e7
+2026-11-18T09:14:03.4420187Z ##[group]Run actions/setup-python@v5
+2026-11-18T09:14:03.4421090Z with:
+2026-11-18T09:14:03.4422011Z   python-version: 3.12
+2026-11-18T09:14:03.4422955Z ##[endgroup]
+2026-11-18T09:14:04.0199881Z Version 3.12.8 was not found in the local cache
+2026-11-18T09:14:04.1200441Z Downloading https://github.com/actions/python-versions/releases/download/3.12.8-1150385/python-3.12.8-linux-24.04-x64.tar.gz
+2026-11-18T09:14:05.7743210Z Successfully set up CPython (3.12.8)
+2026-11-18T09:14:05.8811220Z ##[group]Run python -m pip install --upgrade pytest
+2026-11-18T09:14:05.8812011Z ##[endgroup]
+2026-11-18T09:14:06.2418811Z Requirement already satisfied: pytest in /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages (8.3.4)
+2026-11-18T09:14:06.2420011Z Requirement already satisfied: iniconfig in /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages (from pytest) (2.0.0)
+2026-11-18T09:14:06.2421220Z Requirement already satisfied: packaging in /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages (from pytest) (24.1)
+2026-11-18T09:14:06.2440110Z Requirement already satisfied: pluggy<2,>=1.5 in /opt/hostedtoolcache/Python/3.12.8/x64/lib/python3.12/site-packages (from pytest) (1.5.0)
+2026-11-18T09:14:06.2451200Z ##[group]Run python -m pytest -q
+2026-11-18T09:14:06.2452204Z ##[endgroup]
+2026-11-18T09:14:06.3710021Z platform linux -- Python 3.12.8, pytest-8.3.4, pluggy-1.5.0
+2026-11-18T09:14:06.3711002Z rootdir: /home/runner/work/pricing-service/pricing-service
+2026-11-18T09:14:06.3711988Z collected 10 items
+2026-11-18T09:14:06.8841201Z
+2026-11-18T09:14:06.8842103Z ....F.....
+2026-11-18T09:14:06.8843002Z =================================== FAILURES ===================================
+2026-11-18T09:14:06.8843881Z _________________ test_apply_discount_rounds_to_nearest_cent __________________
+2026-11-18T09:14:06.8844713Z
+2026-11-18T09:14:06.8845540Z     def test_apply_discount_rounds_to_nearest_cent():
+2026-11-18T09:14:06.8846402Z         # 1001 cents with a 10% discount is 900.9 cents: it must round up, not truncate.
+2026-11-18T09:14:06.8847250Z >       assert apply_discount(1001, 10) == 901
+2026-11-18T09:14:06.8848111Z E       assert 900 == 901
+2026-11-18T09:14:06.8848977Z E        +  where 900 = apply_discount(1001, 10)
+2026-11-18T09:14:06.8849832Z
+2026-11-18T09:14:06.8850691Z tests/test_pricing.py:6: AssertionError
+2026-11-18T09:14:06.8851547Z =========================== short test summary info ============================
+2026-11-18T09:14:06.8852402Z FAILED tests/test_pricing.py::test_apply_discount_rounds_to_nearest_cent - as...
+2026-11-18T09:14:06.8853251Z 1 failed, 9 passed in 0.21s
+2026-11-18T09:14:06.9102231Z ##[error]Process completed with exit code 1.
+2026-11-18T09:14:07.0120441Z Post job cleanup.
+2026-11-18T09:14:07.1041090Z Cleaning up orphan processes

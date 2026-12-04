@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets and local state
+.env
+.env.*
+!.env.example
+
+# Runtime output
+reports/
+sandbox_work/
+*.log
+!demo/fixtures/*.log
+.workspace/
+
+# Attachments and editor noise
+.cloud-attachments/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+dist/
+build/
+wheelhouse/

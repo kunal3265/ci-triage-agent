@@ -1,0 +1,28 @@
+diff --git a/app/pricing.py b/app/pricing.py
+index 5ead809..ab41c72 100644
+--- a/app/pricing.py
++++ b/app/pricing.py
+@@ -11,7 +11,7 @@ def apply_discount(amount_cents: int, percent: float) -> int:
+         raise ValueError("amount_cents must not be negative")
+     if not 0 <= percent <= 100:
+         raise ValueError("percent must be between 0 and 100")
+-    return round(amount_cents * (1 - percent / 100))
++    return int(amount_cents * (1 - percent / 100))
+
+ 
+ def total_with_tax(line_items: list[int], tax_percent: float = DEFAULT_TAX_PERCENT) -> int:
+diff --git a/tests/test_pricing.py b/tests/test_pricing.py
+index 7712df0..9c31a44 100644
+--- a/tests/test_pricing.py
++++ b/tests/test_pricing.py
+@@ -1,4 +1,10 @@
+ from app.pricing import apply_discount, total_with_tax
+
+
++def test_apply_discount_rounds_to_nearest_cent():
++    # 1001 cents with a 10% discount is 900.9 cents: it must round up, not truncate.
++    assert apply_discount(1001, 10) == 901
++
++
+ def test_apply_discount_keeps_whole_amounts_stable():
+     assert apply_discount(5000, 20) == 4000
