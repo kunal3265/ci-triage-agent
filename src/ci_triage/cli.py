@@ -128,8 +128,10 @@ def _run_triage(args: argparse.Namespace, settings: Settings) -> int:
         settings = settings.model_copy(
             update={"test_command": f"{sys.executable} -m pytest -q"}
         )
-        print(f"note: local sandbox will run: {settings.test_command}")
-        print("      (override with --test-command or TEST_COMMAND)")
+        # Notes go to stderr so ``--json`` stays parseable: stdout carries the
+        # report and nothing else.
+        print(f"note: local sandbox will run: {settings.test_command}", file=sys.stderr)
+        print("      (override with --test-command or TEST_COMMAND)", file=sys.stderr)
 
     service = TriageService(
         settings,
