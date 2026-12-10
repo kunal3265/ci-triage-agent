@@ -43,8 +43,10 @@ jobs:
       # The runner provides a working Docker daemon, so the container path is
       # exercised here instead of on a developer machine. The demo replays a
       # recorded run, so no token is needed and nothing leaves the runner.
+      # The report is the record of what happened, so assert on it rather than
+      # on a summary line a future edit could reword.
       - name: Verify the recorded failure inside a container
         run: |
           python main.py --repo acme/pricing-service --run-id 4821 \
-            --offline --sandbox docker | tee triage.log
-          grep -q "verification passed in docker" triage.log
+            --offline --sandbox docker --json > report.json
+          python -c "import json,sys; r=json.load(open('report.json',encoding='utf-8')); v=r.get('verification') or {}; print('status:', r.get('status'), '| runner:', v.get('runner')); sys.exit(0 if str(r.get('status','')).upper()=='VERIFIED' and v.get('runner')=='docker' else 1)"
