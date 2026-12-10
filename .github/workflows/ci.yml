@@ -24,3 +24,27 @@ jobs:
 
       - name: Replay benchmark
         run: python evals/run_evals.py
+
+  docker-sandbox:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Build the sandbox image
+        run: docker build -f Dockerfile.sandbox -t ci-triage-sandbox:latest .
+
+      # The runner provides a working Docker daemon, so the container path is
+      # exercised here instead of on a developer machine. The demo replays a
+      # recorded run, so no token is needed and nothing leaves the runner.
+      - name: Verify the recorded failure inside a container
+        run: |
+          python main.py --repo acme/pricing-service --run-id 4821 \
+            --offline --sandbox docker | tee triage.log
+          grep -q "verification passed in docker" triage.log
