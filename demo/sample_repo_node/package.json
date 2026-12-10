@@ -1,0 +1,9 @@
+{
+  "name": "notify-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Retry scheduling for outbound notifications",
+  "scripts": {
+    "test": "node --test"
+  }
+}

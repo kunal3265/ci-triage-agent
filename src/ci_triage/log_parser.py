@@ -58,6 +58,8 @@ _PYTEST_FAILED = re.compile(r"^(?:FAILED|ERROR)\s+(\S+?)(?:\s+-\s+(.*))?$")
 _PYTEST_HEADER = re.compile(r"^_{3,}\s+(\S+)\s+_{3,}$")
 _JEST_FAIL = re.compile(r"^\s*(?:●|✕|×)\s+(.+?)(?:\s+›\s+.*)?$")
 _GO_FAIL = re.compile(r"^\s*--- FAIL: (\S+)")
+# TAP, which is what ``node --test`` writes when stdout is not a terminal.
+_TAP_FAIL = re.compile(r"^not ok \d+ - (.+)$")
 _PY_LOCATION = re.compile(r'^\s*File "([^"]+)", line (\d+)')
 # pytest's short traceback form: ``tests/test_pricing.py:6: AssertionError``
 _PY_SHORT_LOCATION = re.compile(r"^([\w./\-]+\.\w+):(\d+):\s+\w*(?:Error|Exception)\b")
@@ -164,7 +166,7 @@ def _truncate(text: str, max_chars: int) -> str:
 
 
 def extract_failing_tests(text: str) -> list[str]:
-    """Collect test identifiers from pytest, jest/vitest and Go output."""
+    """Collect test identifiers from pytest, jest/vitest, TAP and Go output."""
     if not text:
         return []
 
@@ -184,6 +186,9 @@ def extract_failing_tests(text: str) -> list[str]:
             add(match.group(1))
             continue
         if match := _GO_FAIL.match(stripped):
+            add(match.group(1))
+            continue
+        if match := _TAP_FAIL.match(stripped):
             add(match.group(1))
             continue
         if match := _JEST_FAIL.match(line):

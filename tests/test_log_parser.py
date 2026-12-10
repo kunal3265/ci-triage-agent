@@ -87,6 +87,11 @@ def test_extract_failing_tests_from_pagination_run(fixtures_dir: Path) -> None:
     assert len(found) >= 3
 
 
+def test_extract_failing_tests_from_the_node_run(fixtures_dir: Path) -> None:
+    raw = (fixtures_dir / "run_4823.log").read_text(encoding="utf-8")
+    assert extract_failing_tests(raw) == ["totalDelay sums every wait it would make"]
+
+
 def test_extract_failing_tests_understands_go_and_jest() -> None:
     text = (
         "--- FAIL: TestCheckout (0.02s)\n"

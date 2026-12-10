@@ -51,7 +51,8 @@ jobs:
       # that produces no report, or does not verify inside the container, fails.
       - name: Verify both recorded failures inside containers
         run: |
-          for entry in acme/pricing-service:4821 acme/catalog-service:4822; do
+          for entry in acme/pricing-service:4821 acme/catalog-service:4822 \
+            acme/notify-service:4823; do
             python main.py --repo "${entry%:*}" --run-id "${entry#*:}" \
               --offline --sandbox docker --json |
               python -c "import json,sys; r=json.load(sys.stdin); v=r.get('verification') or {}; print(r['context']['repo'], '| status:', r.get('status'), '| runner:', v.get('runner')); sys.exit(0 if str(r.get('status','')).upper()=='VERIFIED' and v.get('runner')=='docker' else 1)"

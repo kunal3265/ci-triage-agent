@@ -8,6 +8,9 @@ venv/
 .mypy_cache/
 .ruff_cache/
 
+# JavaScript
+node_modules/
+
 # Secrets and local state
 .env
 .env.*

@@ -136,7 +136,7 @@ def test_malformed_and_empty_diffs_are_rejected() -> None:
 
 
 def test_recorded_patches_pass_the_guard(fixtures_dir) -> None:
-    for name in ("run_4821.patch", "run_4822.patch"):
+    for name in ("run_4821.patch", "run_4822.patch", "run_4823.patch"):
         patch = (fixtures_dir / name).read_text(encoding="utf-8")
         result = validate_patch(patch)
         assert result.ok, result.violations

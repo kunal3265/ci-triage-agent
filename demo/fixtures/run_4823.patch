@@ -1,0 +1,17 @@
+diff --git a/src/backoff.js b/src/backoff.js
+index 05a6358..2761c3e 100644
+--- a/src/backoff.js
++++ b/src/backoff.js
+@@ -16,7 +16,11 @@ function nextDelay(attempt) {
+ 
+ /** Total time a client waits across `retries` retries. */
+ function totalDelay(retries) {
+-  return nextDelay(retries) * retries;
++  let total = 0;
++  for (let attempt = 1; attempt <= retries; attempt += 1) {
++    total += nextDelay(attempt);
++  }
++  return total;
+ }
+ 
+ module.exports = { BASE_DELAY_MS, MAX_DELAY_MS, nextDelay, totalDelay };

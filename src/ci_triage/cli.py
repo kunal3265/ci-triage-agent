@@ -18,6 +18,7 @@ from .github_gateway import GitHubError, GitHubService
 from .logging_utils import configure_logging
 from .mock_github import FixtureGateway
 from .models import TriageReport
+from .project import PYTHON_RUNTIME, detect
 from .triage import RepositoryNotAllowed, TriageService
 
 
@@ -87,6 +88,7 @@ def _print_summary(report: TriageReport, path: Path | None) -> None:
 
 
 def _run_triage(args: argparse.Namespace, settings: Settings) -> int:
+    workspace_root: Path | None = None
     if args.offline:
         gateway = FixtureGateway(args.fixtures)
         repos = gateway.repositories()
@@ -96,6 +98,7 @@ def _run_triage(args: argparse.Namespace, settings: Settings) -> int:
         if run_id is None:
             print(f"error: no recorded runs for {repo}", file=sys.stderr)
             return 2
+        workspace_root = gateway.workspace_path(repo)
         recorded = gateway.recorded_run(repo, run_id)
         diagnoser = ReplayDiagnoser(
             gateway.patch_for(repo, run_id),
@@ -120,11 +123,18 @@ def _run_triage(args: argparse.Namespace, settings: Settings) -> int:
         settings = settings.model_copy(update={"test_command": args.test_command})
     if args.install_command:
         settings = settings.model_copy(update={"install_command": args.install_command})
-    if args.offline and mode == "local" and not args.test_command:
+    if (
+        args.offline
+        and mode == "local"
+        and not args.test_command
+        and workspace_root is not None
+        and detect(workspace_root).runtime == PYTHON_RUNTIME
+    ):
         # The offline demo runs the suite on this host, inside a temporary copy of the
         # workspace, so a bare ``python`` would resolve to whatever happens to be first
         # on PATH (and that interpreter usually has no pytest). Use the interpreter
-        # running this command, and say so rather than doing it silently.
+        # running this command, and say so rather than doing it silently. A repository
+        # that is not Python keeps its detected command, which is not Python-specific.
         settings = settings.model_copy(
             update={"test_command": f"{sys.executable} -m pytest -q"}
         )

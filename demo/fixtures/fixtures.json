@@ -67,6 +67,34 @@
           "expected_failing_test": "tests/test_pagination.py::test_first_page_starts_at_the_beginning"
         }
       }
+    },
+    "acme/notify-service": {
+      "workspace": "demo/sample_repo_node",
+      "runs": {
+        "4823": {
+          "title": "Retry waits are multiplied instead of summed",
+          "workflow_name": "ci",
+          "conclusion": "failure",
+          "branch": "fix/backoff-total",
+          "head_sha": "3e7b9c1d24a6f5089b1c4d7e2a3f6b8c9d0e1f2a",
+          "pr_number": 231,
+          "pr_title": "Cap retry backoff at eight seconds",
+          "failed_jobs": ["unit-tests (20)"],
+          "changed_files": [
+            {
+              "filename": "src/backoff.js",
+              "status": "modified",
+              "additions": 1,
+              "deletions": 5
+            }
+          ],
+          "log_file": "run_4823.log",
+          "diff_file": "run_4823.diff",
+          "patch_file": "run_4823.patch",
+          "patch_target": "src/backoff.js",
+          "expected_failing_test": "tests/backoff.test.js::totalDelay sums every wait it would make"
+        }
+      }
     }
   }
 }

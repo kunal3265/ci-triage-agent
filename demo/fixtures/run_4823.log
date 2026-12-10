@@ -1,0 +1,89 @@
+2026-11-21T08:41:02.1153620Z Current runner version: '2.319.1'
+2026-11-21T08:41:02.1161042Z ##[group]Operating System
+2026-11-21T08:41:02.1161849Z Ubuntu
+2026-11-21T08:41:02.1162417Z 24.04.1
+2026-11-21T08:41:02.1162985Z LTS
+2026-11-21T08:41:02.1163553Z ##[endgroup]
+2026-11-21T08:41:02.1164121Z ##[group]Runner Image
+2026-11-21T08:41:02.1164689Z ubuntu-24.04
+2026-11-21T08:41:02.1165257Z ##[endgroup]
+2026-11-21T08:41:03.2048810Z ##[group]Run actions/checkout@v4
+2026-11-21T08:41:03.2049720Z with:
+2026-11-21T08:41:03.2050583Z   repository: acme/notify-service
+2026-11-21T08:41:03.2051446Z   ref: refs/pull/231/merge
+2026-11-21T08:41:03.2052309Z ##[endgroup]
+2026-11-21T08:41:03.6120441Z Syncing repository: acme/notify-service
+2026-11-21T08:41:04.1183320Z * [new ref]         refs/pull/231/merge -> refs/pull/231/merge
+2026-11-21T08:41:04.2291044Z HEAD is now at 7b4e12c Merge 3e7b9c1 into 2a5f0d4
+2026-11-21T08:41:04.3318221Z ##[group]Run actions/setup-node@v4
+2026-11-21T08:41:04.3319119Z with:
+2026-11-21T08:41:04.3319987Z   node-version: 20
+2026-11-21T08:41:04.3320855Z ##[endgroup]
+2026-11-21T08:41:06.5012211Z Found in cache @ /opt/hostedtoolcache/node/20.18.1/x64
+2026-11-21T08:41:06.9021043Z ##[group]Run npm install
+2026-11-21T08:41:06.9021931Z ##[endgroup]
+2026-11-21T08:41:08.1045521Z up to date, audited 1 package in 388ms
+2026-11-21T08:41:08.1053322Z found 0 vulnerabilities
+2026-11-21T08:41:08.4021190Z ##[group]Run npm test
+2026-11-21T08:41:08.4022074Z ##[endgroup]
+2026-11-21T08:41:08.6113341Z
+2026-11-21T08:41:08.6114239Z > notify-service@1.0.0 test
+2026-11-21T08:41:08.6115127Z > node --test
+2026-11-21T08:41:08.6116015Z
+2026-11-21T08:41:08.9140221Z TAP version 13
+2026-11-21T08:41:08.9141117Z # Subtest: the first retry waits the base delay
+2026-11-21T08:41:08.9142008Z ok 1 - the first retry waits the base delay
+2026-11-21T08:41:08.9142896Z   ---
+2026-11-21T08:41:08.9143784Z   duration_ms: 1.2044
+2026-11-21T08:41:08.9144672Z   type: 'test'
+2026-11-21T08:41:08.9145560Z   ...
+2026-11-21T08:41:08.9146449Z # Subtest: each retry doubles the previous delay
+2026-11-21T08:41:08.9147338Z ok 2 - each retry doubles the previous delay
+2026-11-21T08:41:08.9148224Z   ---
+2026-11-21T08:41:08.9149110Z   duration_ms: 0.9312
+2026-11-21T08:41:08.9149996Z   type: 'test'
+2026-11-21T08:41:08.9150882Z   ...
+2026-11-21T08:41:08.9151768Z # Subtest: the delay is capped on a long streak
+2026-11-21T08:41:08.9152654Z ok 3 - the delay is capped on a long streak
+2026-11-21T08:41:08.9153540Z   ---
+2026-11-21T08:41:08.9154426Z   duration_ms: 0.8741
+2026-11-21T08:41:08.9155312Z   type: 'test'
+2026-11-21T08:41:08.9156198Z   ...
+2026-11-21T08:41:08.9157084Z # Subtest: an attempt below one is refused
+2026-11-21T08:41:08.9157970Z ok 4 - an attempt below one is refused
+2026-11-21T08:41:08.9158856Z   ---
+2026-11-21T08:41:08.9159742Z   duration_ms: 1.1038
+2026-11-21T08:41:08.9160628Z   type: 'test'
+2026-11-21T08:41:08.9161514Z   ...
+2026-11-21T08:41:08.9162400Z # Subtest: totalDelay sums every wait it would make
+2026-11-21T08:41:08.9163286Z not ok 5 - totalDelay sums every wait it would make
+2026-11-21T08:41:08.9164172Z   ---
+2026-11-21T08:41:08.9165058Z   duration_ms: 2.8813
+2026-11-21T08:41:08.9165944Z   type: 'test'
+2026-11-21T08:41:08.9166830Z   location: '/home/runner/work/notify-service/notify-service/tests/backoff.test.js:30:1'
+2026-11-21T08:41:08.9167716Z   failureType: 'testCodeFailure'
+2026-11-21T08:41:08.9168602Z   error: |-
+2026-11-21T08:41:08.9169488Z     Expected values to be strictly equal:
+2026-11-21T08:41:08.9170374Z
+2026-11-21T08:41:08.9171260Z     6000 !== 3500
+2026-11-21T08:41:08.9172146Z
+2026-11-21T08:41:08.9173032Z   code: 'ERR_ASSERTION'
+2026-11-21T08:41:08.9173918Z   name: 'AssertionError'
+2026-11-21T08:41:08.9174804Z   expected: '3500'
+2026-11-21T08:41:08.9175689Z   actual: '6000'
+2026-11-21T08:41:08.9176575Z   operator: 'strictEqual'
+2026-11-21T08:41:08.9177461Z   stack: |-
+2026-11-21T08:41:08.9178347Z     TestContext.<anonymous> (/home/runner/work/notify-service/notify-service/tests/backoff.test.js:32:10)
+2026-11-21T08:41:08.9179233Z   ...
+2026-11-21T08:41:08.9180119Z 1..5
+2026-11-21T08:41:08.9181005Z # tests 5
+2026-11-21T08:41:08.9181891Z # suites 0
+2026-11-21T08:41:08.9182777Z # pass 4
+2026-11-21T08:41:08.9183663Z # fail 1
+2026-11-21T08:41:08.9184549Z # cancelled 0
+2026-11-21T08:41:08.9185435Z # skipped 0
+2026-11-21T08:41:08.9186321Z # todo 0
+2026-11-21T08:41:08.9187207Z # duration_ms 214.7261
+2026-11-21T08:41:09.0412211Z ##[error]Process completed with exit code 1.
+2026-11-21T08:41:09.1521041Z Post job cleanup.
+2026-11-21T08:41:09.2640337Z Cleaning up orphan processes

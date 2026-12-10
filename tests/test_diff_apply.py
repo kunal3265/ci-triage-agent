@@ -121,6 +121,7 @@ def test_binary_and_empty_diffs_are_rejected(tmp_path: Path) -> None:
             "run_4822.patch",
             "    start = (page - 1) * per_page\n",
         ),
+        ("sample_repo_node", "run_4823.patch", "    total += nextDelay(attempt);\n"),
     ],
 )
 def test_recorded_patches_apply_to_the_sample_repositories(

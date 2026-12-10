@@ -125,8 +125,9 @@ src/ci_triage/
 demo/
   sample_repo/              pricing-service: one failing test (rounding bug)
   sample_repo_pagination/   catalog-service: three failing tests (off-by-one paging)
-  fixtures/                 two recorded runs: logs, diffs, verified patches
-tests/                      179 tests
+  sample_repo_node/         notify-service: one failing test (retry total)
+  fixtures/                 three recorded runs: logs, diffs, verified patches
+tests/                      181 tests
 evals/run_evals.py          22-case benchmark, replay and live modes
 evals/harvest.py            builds a labelled dataset from public failed runs
 evals/score.py              verified-fix / location / false-verified metrics
@@ -257,6 +258,14 @@ Every line above is real for the recorded fixture: the patch is applied to a cop
 `reports/acme__pricing-service-run-4821.md` next to a JSON copy of the same report. The
 second fixture (`4822`) is a three-test pagination off-by-one in a separate repository, and
 goes through the identical pipeline.
+
+The third fixture (`4823`) is a JavaScript repository (`demo/sample_repo_node`) whose
+`node:test` suite fails on a retry wait that is multiplied instead of summed. It needs the
+Node image, so it runs in the Docker sandbox:
+
+```bash
+python main.py --repo acme/notify-service --run-id 4823 --offline --sandbox docker
+```
 
 Every recorded run is one PR-shaped story: the test that fails existed before the PR,
 the PR introduced the bug, and the patch fixes the cause rather than the assertion.
@@ -408,7 +417,7 @@ repository root even when the package is imported from `site-packages`.
 ## Tests
 
 ```bash
-python -m pytest          # 179 tests
+python -m pytest          # 181 tests
 ```
 
 | Area | Covered |
