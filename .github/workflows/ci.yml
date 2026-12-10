@@ -27,6 +27,7 @@ jobs:
 
   docker-sandbox:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -34,27 +35,24 @@ jobs:
         with:
           python-version: "3.12"
 
+      # Runtime dependencies only: the suite runs inside the container, so this
+      # job never needs pytest on the host.
       - name: Install dependencies
-        run: pip install -r requirements-dev.txt
+        run: pip install -r requirements.txt
 
       - name: Build the sandbox images
         run: |
           docker build -f Dockerfile.sandbox -t ci-triage-sandbox:latest .
           docker build -f Dockerfile.sandbox-node -t ci-triage-sandbox-node:latest .
 
-      # The runner provides a working Docker daemon, so the container path runs
-      # here instead of only on a developer machine. Both demos replay recorded
-      # runs, so no token is needed and nothing leaves the runner.
-      #
-      # The report is the record of what happened, so assert on it rather than
-      # on a summary line a future edit could reword. Each report is checked on
-      # its own: losing one of the two runs must fail the job.
+      # The runner has a working Docker daemon, so the container path runs here
+      # too. Both demos replay recorded runs: no token, no model key, nothing
+      # leaves the runner. Each report goes straight into the guard, so a run
+      # that produces no report, or does not verify inside the container, fails.
       - name: Verify both recorded failures inside containers
         run: |
           for entry in acme/pricing-service:4821 acme/catalog-service:4822; do
             python main.py --repo "${entry%:*}" --run-id "${entry#*:}" \
-              --offline --sandbox docker --json > "report-${entry#*:}.json"
-          done
-          for report in report-4821.json report-4822.json; do
-            python -c "import json,sys; r=json.load(open('$report',encoding='utf-8')); v=r.get('verification') or {}; print('$report', '| status:', r.get('status'), '| runner:', v.get('runner')); sys.exit(0 if str(r.get('status','')).upper()=='VERIFIED' and v.get('runner')=='docker' else 1)"
+              --offline --sandbox docker --json |
+              python -c "import json,sys; r=json.load(sys.stdin); v=r.get('verification') or {}; print(r['context']['repo'], '| status:', r.get('status'), '| runner:', v.get('runner')); sys.exit(0 if str(r.get('status','')).upper()=='VERIFIED' and v.get('runner')=='docker' else 1)"
           done
