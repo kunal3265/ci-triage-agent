@@ -37,16 +37,24 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
 
-      - name: Build the sandbox image
-        run: docker build -f Dockerfile.sandbox -t ci-triage-sandbox:latest .
-
-      # The runner provides a working Docker daemon, so the container path is
-      # exercised here instead of on a developer machine. The demo replays a
-      # recorded run, so no token is needed and nothing leaves the runner.
-      # The report is the record of what happened, so assert on it rather than
-      # on a summary line a future edit could reword.
-      - name: Verify the recorded failure inside a container
+      - name: Build the sandbox images
         run: |
-          python main.py --repo acme/pricing-service --run-id 4821 \
-            --offline --sandbox docker --json > report.json
-          python -c "import json,sys; r=json.load(open('report.json',encoding='utf-8')); v=r.get('verification') or {}; print('status:', r.get('status'), '| runner:', v.get('runner')); sys.exit(0 if str(r.get('status','')).upper()=='VERIFIED' and v.get('runner')=='docker' else 1)"
+          docker build -f Dockerfile.sandbox -t ci-triage-sandbox:latest .
+          docker build -f Dockerfile.sandbox-node -t ci-triage-sandbox-node:latest .
+
+      # The runner provides a working Docker daemon, so the container path runs
+      # here instead of only on a developer machine. Both demos replay recorded
+      # runs, so no token is needed and nothing leaves the runner.
+      #
+      # The report is the record of what happened, so assert on it rather than
+      # on a summary line a future edit could reword. Each report is checked on
+      # its own: losing one of the two runs must fail the job.
+      - name: Verify both recorded failures inside containers
+        run: |
+          for entry in acme/pricing-service:4821 acme/catalog-service:4822; do
+            python main.py --repo "${entry%:*}" --run-id "${entry#*:}" \
+              --offline --sandbox docker --json > "report-${entry#*:}.json"
+          done
+          for report in report-4821.json report-4822.json; do
+            python -c "import json,sys; r=json.load(open('$report',encoding='utf-8')); v=r.get('verification') or {}; print('$report', '| status:', r.get('status'), '| runner:', v.get('runner')); sys.exit(0 if str(r.get('status','')).upper()=='VERIFIED' and v.get('runner')=='docker' else 1)"
+          done
