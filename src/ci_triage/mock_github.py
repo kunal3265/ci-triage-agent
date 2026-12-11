@@ -178,6 +178,16 @@ class FixtureGateway:
         matches.sort(key=lambda item: (item.count("/"), len(item)))
         return matches[:limit]
 
+    def find_comment(self, repo: str, issue_number: int, marker: str) -> str | None:
+        for index, comment in enumerate(self.posted_comments, start=1):
+            if (
+                comment["repo"] == repo
+                and comment["issue"] == issue_number
+                and marker in str(comment["body"])
+            ):
+                return f"https://github.com/{repo}/pull/{issue_number}#issuecomment-fixture-{index}"
+        return None
+
     def post_comment(self, repo: str, issue_number: int, body: str) -> str:
         self.posted_comments.append({"repo": repo, "issue": issue_number, "body": body})
         return f"https://github.com/{repo}/pull/{issue_number}#issuecomment-fixture-{len(self.posted_comments)}"

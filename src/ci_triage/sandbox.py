@@ -105,6 +105,14 @@ def _interpreted(command: str, interpreter: str) -> list[str]:
     return argv
 
 
+def _resolve_program(argv: list[str]) -> list[str]:
+    """Point a bare program name at its Windows shim (``npm`` is ``npm.cmd``)."""
+    if os.name != "nt" or not argv:
+        return argv
+    found = shutil.which(argv[0])
+    return [found, *argv[1:]] if found else argv
+
+
 def _venv_python(venv: Path) -> Path:
     if os.name == "nt":
         return venv / "Scripts" / "python.exe"
@@ -164,7 +172,7 @@ class LocalSandbox:
         self, argv: list[str], cwd: Path, env: dict[str, str], timeout: int
     ) -> tuple[int | None, str, bool]:
         process = subprocess.Popen(  # noqa: S603 - argv is not shell-expanded
-            argv,
+            _resolve_program(argv),
             cwd=str(cwd),
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -206,7 +214,10 @@ class LocalSandbox:
                 self.install_command if self.install_command is not None else profile.install_command
             )
             command = test_command or profile.test_command
-            env = self._env(target, work_root)
+            # A monorepo can hold the project one level down, so commands run in
+            # the directory detection found.
+            project = target / profile.directory if profile.directory else target
+            env = self._env(project, work_root)
             interpreter = sys.executable
 
             if install_command:
@@ -220,7 +231,7 @@ class LocalSandbox:
                     # works without a package index.
                     code, output, timed_out = self._run(
                         [sys.executable, "-m", "venv", "--system-site-packages", str(venv_dir)],
-                        target,
+                        project,
                         env,
                         180,
                     )
@@ -232,7 +243,7 @@ class LocalSandbox:
                     )
                 code, output, timed_out = self._run(
                     _interpreted(install_command, interpreter),
-                    target,
+                    project,
                     env,
                     self.install_timeout_seconds,
                 )
@@ -240,7 +251,7 @@ class LocalSandbox:
                     return self._install_failure(started, code, output, timed_out)
 
             code, output, timed_out = self._run(
-                _interpreted(command, interpreter), target, env, self.timeout_seconds
+                _interpreted(command, interpreter), project, env, self.timeout_seconds
             )
             return VerificationResult(
                 passed=(code == 0 and not timed_out),
@@ -368,13 +379,13 @@ class DockerSandbox:
             "tmpfs": {"/tmp": "rw,size=512m,mode=1777"},
         }
 
-    def _environment(self, runtime: str) -> dict[str, str]:
+    def _environment(self, runtime: str, project_dir: str) -> dict[str, str]:
         if runtime == NODE_RUNTIME:
             return {"HOME": "/tmp", "CI": "true", "PATH": CONTAINER_PATH_NODE}
         return {
             "HOME": "/tmp",
             "PATH": CONTAINER_PATH_PYTHON,
-            "PYTHONPATH": "/workspace",
+            "PYTHONPATH": project_dir,
             "PYTHONDONTWRITEBYTECODE": "1",
             "PIP_DISABLE_PIP_VERSION_CHECK": "1",
             "PIP_NO_INPUT": "1",
@@ -398,12 +409,14 @@ class DockerSandbox:
         ]
 
     def _exec(
-        self, container, command: str, environment: dict[str, str]
+        self, container, command: str, environment: dict[str, str], workdir: str | None = None
     ) -> tuple[int | None, str]:
         # coreutils' timeout keeps a hanging `npm install` from blocking the run;
         # exit code 124 means it fired.
         wrapped = f"timeout {self.install_timeout_seconds} /bin/sh -lc {shlex.quote(command)}"
-        result = container.exec_run(["/bin/sh", "-lc", wrapped], environment=environment)
+        result = container.exec_run(
+            ["/bin/sh", "-lc", wrapped], environment=environment, workdir=workdir
+        )
         exit_code = getattr(result, "exit_code", None)
         output = getattr(result, "output", b"") or b""
         if isinstance(output, bytes):
@@ -448,7 +461,10 @@ class DockerSandbox:
                     f"`docker build -f Dockerfile.sandbox -t {image} .`"
                 ) from exc
 
-            environment = self._environment(profile.runtime)
+            project_dir = (
+                f"/workspace/{profile.directory}" if profile.directory else "/workspace"
+            )
+            environment = self._environment(profile.runtime, project_dir)
             steps = self._install_steps(profile.runtime, install_command)
 
             # One throwaway volume carries the checkout (and the venv) from the
@@ -466,6 +482,9 @@ class DockerSandbox:
             setup = client.containers.create(
                 image,
                 command=["sleep", "900"],
+                # The checkout is not in the volume yet, so the container starts at
+                # the one directory the image always has. The copy and the install
+                # command both use the project directory itself.
                 working_dir="/workspace",
                 network_disabled=not (steps and self.install_network),
                 volumes=mounts,
@@ -479,7 +498,9 @@ class DockerSandbox:
             setup.start()
             setup.put_archive("/workspace", self._archive(target))
             if steps:
-                code, output = self._exec(setup, " && ".join(steps), environment)
+                code, output = self._exec(
+                    setup, " && ".join(steps), environment, workdir=project_dir
+                )
                 if code != 0:
                     note = (
                         "dependency installation timed out"
@@ -501,7 +522,7 @@ class DockerSandbox:
             runner = client.containers.create(
                 image,
                 command=["/bin/sh", "-lc", command],
-                working_dir="/workspace",
+                working_dir=project_dir,
                 network_disabled=True,
                 volumes=mounts,
                 environment=environment,

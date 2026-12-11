@@ -80,8 +80,8 @@ def test_sandbox_environments_never_inherit_host_secrets(
     monkeypatch.setenv("MY_DEPLOY_TOKEN", "alsoMustNotLeak1234567890")
 
     environments = [
-        DockerSandbox()._environment("python"),
-        DockerSandbox()._environment("node"),
+        DockerSandbox()._environment("python", "/workspace/services/api"),
+        DockerSandbox()._environment("node", "/workspace/services/api"),
         LocalSandbox()._env(tmp_path, tmp_path),
     ]
 

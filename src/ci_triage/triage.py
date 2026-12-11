@@ -26,6 +26,8 @@ from .sandbox import Sandbox, build_sandbox
 from .toolbox import TriageToolbox
 
 TRIAGEABLE_CONCLUSIONS = {"failure", "timed_out", "startup_failure"}
+# Invisible marker that makes the comment recognisable on a later run.
+COMMENT_MARKER = "<!-- ci-triage-agent -->"
 
 
 class RepositoryNotAllowed(PermissionError):
@@ -116,12 +118,17 @@ class TriageService:
 
         should_post = self.settings.post_comments if post_comment is None else post_comment
         if report.status is TriageStatus.VERIFIED and should_post and context.pr_number:
-            try:
-                url = self.gateway.post_comment(repo, context.pr_number, report.report_markdown)
-                report.comment_posted = True
-                report.comment_url = url
-            except Exception as exc:  # noqa: BLE001 - commenting must not fail the run
-                report.notes.append(f"comment could not be posted: {exc}")
+            existing = self._existing_comment(repo, context.pr_number, report)
+            if existing:
+                report.notes.append(f"this pull request already has a triage comment: {existing}")
+            else:
+                try:
+                    body = f"{COMMENT_MARKER}\n{report.report_markdown}"
+                    url = self.gateway.post_comment(repo, context.pr_number, body)
+                    report.comment_posted = True
+                    report.comment_url = url
+                except Exception as exc:  # noqa: BLE001 - commenting must not fail the run
+                    report.notes.append(f"comment could not be posted: {exc}")
         elif report.status is TriageStatus.VERIFIED and not context.pr_number:
             report.notes.append("no pull request was attached to this run; comment skipped")
         elif report.status is not TriageStatus.VERIFIED:
@@ -130,6 +137,14 @@ class TriageService:
         return report
 
     # -- internals ---------------------------------------------------------
+
+    def _existing_comment(self, repo: str, number: int, report: TriageReport) -> str | None:
+        """Look for a comment from an earlier run; a failed lookup must not block."""
+        try:
+            return self.gateway.find_comment(repo, number, COMMENT_MARKER)
+        except Exception as exc:  # noqa: BLE001 - read failure is not fatal
+            report.notes.append(f"could not check for an earlier comment: {exc}")
+            return None
 
     def _assemble(
         self,

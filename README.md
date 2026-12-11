@@ -46,8 +46,9 @@ been posted if the patch had not actually made the failing test pass.
    that does not reproduce is reported as such rather than being "fixed" by any patch
    that happens to pass.
 7. **Comments, once.** A single Markdown comment is posted to the PR when — and only
-   when — verification passed. Otherwise a report is written to `reports/` and nothing
-   is posted.
+   when — verification passed. It carries an invisible marker, so a rerun of the same
+   pull request finds it and stays silent instead of posting the same diagnosis again.
+   Without a verified fix, a report is written to `reports/` and nothing is posted.
 
 ## Architecture
 
@@ -96,7 +97,8 @@ CLI: --repo/--run-id ───────────────────�
 ```
 
 **The gateway cannot write.** `GitHubService` exposes `load_failure_context`,
-`materialize_workspace`, `read_file`, `search_files` and `post_comment`. There is no
+`materialize_workspace`, `read_file`, `search_files`, `find_comment` and `post_comment`.
+There is no
 push, merge, branch, file-update or workflow-dispatch method anywhere in the codebase,
 so a prompt injection hidden in a build log has nothing to reach for. A test asserts
 that this set is exactly the public surface.
@@ -127,7 +129,7 @@ demo/
   sample_repo_pagination/   catalog-service: three failing tests (off-by-one paging)
   sample_repo_node/         notify-service: one failing test (retry total)
   fixtures/                 three recorded runs: logs, diffs, verified patches
-tests/                      181 tests
+tests/                      190 tests
 evals/run_evals.py          22-case benchmark, replay and live modes
 evals/harvest.py            builds a labelled dataset from public failed runs
 evals/score.py              verified-fix / location / false-verified metrics
@@ -299,6 +301,34 @@ cp .env.example .env      # then fill in the values
 | `ALLOW_TEST_EDITS` | `false` by default: a patch may not touch test files, because weakening an assertion also turns the suite green |
 | `MAX_PATCH_LINES`, `MAX_LOG_CHARS`, `MAX_FILE_READS`, `MAX_VERIFY_ATTEMPTS` | Budgets |
 
+### Per-repository commands
+
+Detection is a guess, and some repositories need a different answer. A
+`.ci-triage.json` file in the repository root (or in the project directory) wins over
+detection:
+
+```json
+{
+  "install": "make install",
+  "test": "make test"
+}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `install` | Runs once, with network, before the patch is applied. `null` means nothing to install |
+| `test` | Runs the suite, with the patch applied and no network |
+| `runtime` | `python` or `node`; picks the image and the default command |
+
+The file lives in the repository under triage, so its owner decides the command. It
+still runs inside the sandbox and it is still checked by nothing else: the patch guard
+applies to the diff, not to this file.
+
+For a repository with no manifest at the root but exactly one project one or two
+levels down (`services/api/requirements.txt`), detection uses that directory and runs
+both commands there. Several candidate directories are ambiguous, so set both commands
+in `.ci-triage.json` for those.
+
 CLI, single run:
 
 ```bash
@@ -421,7 +451,7 @@ repository root even when the package is imported from `site-packages`.
 ## Tests
 
 ```bash
-python -m pytest          # 181 tests
+python -m pytest          # 190 tests
 ```
 
 | Area | Covered |

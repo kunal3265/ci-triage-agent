@@ -163,7 +163,9 @@ def _run_triage(args: argparse.Namespace, settings: Settings) -> int:
         return 2
 
     if args.json:
-        print(report.model_dump_json(indent=2))
+        # ASCII only: a redirected Windows stdout uses cp1252 and would otherwise
+        # write bytes that are not valid JSON.
+        print(json.dumps(report.model_dump(mode="json"), indent=2, ensure_ascii=True))
     else:
         slug = report.context.repo.replace("/", "__")
         path = Path(settings.report_dir) / f"{slug}-run-{report.context.run_id}.md"

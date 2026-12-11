@@ -41,6 +41,8 @@ class GitHubGateway(Protocol):
 
     def search_files(self, repo: str, ref: str, query: str, limit: int = 5) -> list[str]: ...
 
+    def find_comment(self, repo: str, issue_number: int, marker: str) -> str | None: ...
+
     def post_comment(self, repo: str, issue_number: int, body: str) -> str: ...
 
 
@@ -264,6 +266,22 @@ class GitHubService:
         ]
         candidates.sort(key=lambda path: (path.count("/"), len(path)))
         return candidates[:limit]
+
+    def find_comment(self, repo: str, issue_number: int, marker: str) -> str | None:
+        """Return the URL of an earlier comment that carries ``marker``, if any.
+
+        A pull request collects one comment per failed run otherwise, and a rerun
+        would repeat the same diagnosis.
+        """
+        url = f"{self.api_url}/repos/{repo}/issues/{issue_number}/comments"
+        with self._client() as client:
+            response = self._request(client, "GET", url, params={"per_page": 100})
+        if response.status_code >= 400:
+            raise GitHubError(f"cannot read comments: {response.status_code}")
+        for item in response.json():
+            if marker in (item.get("body") or ""):
+                return item.get("html_url")
+        return None
 
     # -- writes ------------------------------------------------------------
 

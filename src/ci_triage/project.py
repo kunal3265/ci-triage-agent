@@ -5,13 +5,25 @@ dependencies, and a JavaScript project needs npm at all. Assuming otherwise is
 the difference between "works on the demo" and "reaches the test phase on a real
 repository", so the sandbox asks this module instead of guessing.
 
+Detection has three steps, in this order:
+
+1. A ``.ci-triage.json`` file in the repository root (or in the project
+   directory) wins. It can set ``install``, ``test`` and ``runtime``, because no
+   heuristic covers every project.
+2. Markers: ``requirements.txt``/``pyproject.toml`` for Python, ``package.json``
+   for JavaScript.
+3. If the root has no marker but exactly one subdirectory does, that
+   subdirectory is the project. Several candidates are ambiguous, and running
+   the wrong suite is worse than running none.
+
 The result is a :class:`ProjectProfile`: a runtime (which image to use), an
-optional install command (run once, with network, before the patch is verified)
-and a test command.
+optional install command (run once, with network, before the patch is verified),
+a test command and the directory both commands run in.
 """
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -20,6 +32,8 @@ NODE_RUNTIME = "node"
 
 PYTHON_TEST = "python -m pytest -q"
 NODE_TEST = "npm test --silent"
+
+CONFIG_FILE = ".ci-triage.json"
 
 # Ordered by specificity: a repository with both a pyproject and a package.json
 # (a Python service with a JavaScript frontend) is treated as Python, because the
@@ -36,6 +50,24 @@ PYTHON_MARKERS = (
 )
 NODE_MARKERS = ("package.json",)
 
+# Directories that are never the project itself.
+SKIP_DIRS = {
+    ".git",
+    ".github",
+    ".venv",
+    "venv",
+    "node_modules",
+    "vendor",
+    "dist",
+    "build",
+    "__pycache__",
+    ".tox",
+    ".mypy_cache",
+    ".ruff_cache",
+}
+
+_UNSET = object()
+
 
 @dataclass(frozen=True)
 class ProjectProfile:
@@ -45,6 +77,9 @@ class ProjectProfile:
     install_command: str | None = None
     test_command: str = PYTHON_TEST
     markers: tuple[str, ...] = field(default_factory=tuple)
+    # Relative to the repository root, for example ``services/api``. Install and
+    # test run here; empty means the root itself.
+    directory: str = ""
 
     @property
     def language(self) -> str:
@@ -57,6 +92,56 @@ class ProjectProfile:
 
 def _present(root: Path, names: tuple[str, ...]) -> list[str]:
     return [name for name in names if (root / name).exists()]
+
+
+def _config(root: Path) -> dict:
+    """Read ``.ci-triage.json``; an unreadable file is ignored, not fatal."""
+    path = root / CONFIG_FILE
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _override(config: dict, key: str) -> object:
+    """Return the configured value, ``None`` for an explicit opt-out, or unset."""
+    if key not in config:
+        return _UNSET
+    value = config.get(key)
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
+
+
+def _has_markers(directory: Path) -> bool:
+    return bool(_present(directory, PYTHON_MARKERS) or _present(directory, NODE_MARKERS))
+
+
+def _project_candidates(root: Path) -> list[str]:
+    """Directories below ``root`` that look like a project, one or two levels down."""
+    found: list[str] = []
+    for child in sorted(root.iterdir()):
+        if not child.is_dir() or child.name in SKIP_DIRS:
+            continue
+        if _has_markers(child):
+            found.append(child.name)
+            continue
+        for grandchild in sorted(child.iterdir()):
+            if grandchild.is_dir() and grandchild.name not in SKIP_DIRS and _has_markers(grandchild):
+                found.append(f"{child.name}/{grandchild.name}")
+    return found
+
+
+def _project_directory(root: Path) -> str:
+    """Pick a single subdirectory that looks like the project, if there is one."""
+    if not root.is_dir() or _has_markers(root):
+        return ""
+    candidates = _project_candidates(root)
+    return candidates[0] if len(candidates) == 1 else ""
 
 
 def _python_install(root: Path) -> str | None:
@@ -87,25 +172,37 @@ def detect(root: Path) -> ProjectProfile:
     Python project, even when it also ships a ``package.json``.
     """
     root = Path(root)
-    python_markers = _present(root, PYTHON_MARKERS)
-    node_markers = _present(root, NODE_MARKERS)
+    directory = _project_directory(root)
+    project = root / directory if directory else root
 
-    if python_markers:
-        return ProjectProfile(
-            runtime=PYTHON_RUNTIME,
-            install_command=_python_install(root),
-            test_command=PYTHON_TEST,
-            markers=tuple(python_markers),
-        )
+    config = _config(root) or _config(project)
+    python_markers = _present(project, PYTHON_MARKERS)
+    node_markers = _present(project, NODE_MARKERS)
 
-    if node_markers:
-        return ProjectProfile(
-            runtime=NODE_RUNTIME,
-            install_command=_node_install(root),
-            test_command=NODE_TEST,
-            markers=tuple(node_markers),
-        )
+    runtime = str(config.get("runtime") or "").strip().lower()
+    if runtime not in {PYTHON_RUNTIME, NODE_RUNTIME}:
+        runtime = PYTHON_RUNTIME if python_markers or not node_markers else NODE_RUNTIME
 
-    # Nothing recognisable: run pytest and let the failure explain itself, which
-    # is what the tool did before detection existed.
-    return ProjectProfile(runtime=PYTHON_RUNTIME, test_command=PYTHON_TEST)
+    if runtime == NODE_RUNTIME:
+        install, test = _node_install(project), NODE_TEST
+    else:
+        install, test = _python_install(project), PYTHON_TEST
+
+    configured_install = _override(config, "install")
+    if configured_install is not _UNSET:
+        install = configured_install
+    configured_test = _override(config, "test")
+    if configured_test is not _UNSET:
+        test = configured_test
+
+    markers = tuple(python_markers or node_markers)
+    if not markers and config:
+        markers = (CONFIG_FILE,)
+
+    return ProjectProfile(
+        runtime=runtime,
+        install_command=install,
+        test_command=test or PYTHON_TEST,
+        markers=markers,
+        directory=directory,
+    )

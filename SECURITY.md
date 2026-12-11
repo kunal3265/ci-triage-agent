@@ -60,6 +60,11 @@ the same trust a project already gives its own CI, but it is a trust decision â€
 and the model's patch is not part of it, because install runs before the patch
 is ever verified. No secrets are present in that container to steal.
 
+A repository can also name its own install and test commands in
+`.ci-triage.json`. That file comes from the repository under triage, so treat it
+the same way: those commands run in the sandbox with the limits above, on a
+checkout of that repository, and they never run on the host.
+
 ## Privilege and spend
 
 - `WEBHOOK_SECRET_REQUIRED=true` by default: without a secret the process refuses

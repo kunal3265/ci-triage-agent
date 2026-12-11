@@ -69,6 +69,23 @@ def test_report_contains_the_documented_sections(gateway, local_settings, repo: 
     assert report.context.repo in markdown or report.context.workflow_name in markdown
 
 
+def test_a_second_run_does_not_post_the_comment_twice(gateway, local_settings) -> None:
+    _service(gateway, local_settings, "acme/pricing-service", 4821).run(
+        "acme/pricing-service", 4821
+    )
+    assert len(gateway.posted_comments) == 1
+    assert "<!-- ci-triage-agent -->" in gateway.posted_comments[0]["body"]
+
+    second = _service(gateway, local_settings, "acme/pricing-service", 4821).run(
+        "acme/pricing-service", 4821
+    )
+
+    assert second.status is TriageStatus.VERIFIED
+    assert second.comment_posted is False
+    assert len(gateway.posted_comments) == 1, "a rerun must not add a second comment"
+    assert "already has a triage comment" in " ".join(second.notes)
+
+
 def test_the_diagnosis_is_not_reachable_without_a_comment_when_disabled(gateway, local_settings) -> None:
     report = _service(gateway, local_settings, "acme/pricing-service", 4821).run(
         "acme/pricing-service", 4821, post_comment=False

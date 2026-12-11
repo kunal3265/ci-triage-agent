@@ -61,7 +61,13 @@ class FakeContainer:
         self.started = True
 
     def exec_run(self, command, environment=None, **kwargs):
-        self.exec_calls.append({"command": command, "environment": environment})
+        self.exec_calls.append(
+            {
+                "command": command,
+                "environment": environment,
+                "workdir": kwargs.get("workdir"),
+            }
+        )
         if self._exec_results:
             code, output = self._exec_results.pop(0)
         else:
@@ -227,6 +233,26 @@ def test_a_node_repository_uses_the_node_image_and_npm(fake_docker, tmp_path: Pa
     assert "npm ci" in setup.exec_calls[0]["command"][-1]
     assert "venv" not in setup.exec_calls[0]["command"][-1], "Node needs no Python venv"
     assert runner_kwargs["command"][-1] == "npm test --silent"
+
+
+def test_a_monorepo_installs_and_tests_in_its_project_directory(
+    fake_docker, tmp_path: Path
+) -> None:
+    repo = write_repo(
+        tmp_path / "repo", {"services/api/package.json": '{"name": "x", "scripts": {"test": "jest"}}'}
+    )
+    setup, runner = FakeContainer(), FakeContainer(logs=b"Tests: 1 passed")
+    client = fake_docker([setup, runner])
+
+    result = DockerSandbox(timeout_seconds=30).verify(repo, None, None)
+
+    assert result.passed is True
+    setup_kwargs, runner_kwargs = (container.kwargs for container in client.containers.instances)
+    # The image has no project directory, so the setup container starts at the
+    # volume root and the install command moves into the project itself.
+    assert setup_kwargs["working_dir"] == "/workspace"
+    assert setup.exec_calls[0]["workdir"] == "/workspace/services/api"
+    assert runner_kwargs["working_dir"] == "/workspace/services/api"
 
 
 def test_a_failing_install_stops_before_the_suite(fake_docker, tmp_path: Path) -> None:
