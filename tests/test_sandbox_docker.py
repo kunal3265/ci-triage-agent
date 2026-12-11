@@ -3,9 +3,8 @@
 Every assertion here is about what is handed to the Docker API, because those
 flags are the security boundary: dependencies install in one container that has
 network access, and the suite runs with the patch in a second container that has
-none. Docker is not installed on the machine this was developed on, so the
-container path is exercised only through this fake client and is reported as
-unverified at runtime.
+none. A fake client keeps these tests fast and independent of a daemon; the real
+container path is exercised separately by the demo runs and the CI job.
 """
 
 from __future__ import annotations
@@ -52,7 +51,11 @@ class FakeContainer:
     # -- docker API -------------------------------------------------------
     def put_archive(self, path: str, data: bytes) -> bool:
         self.archive = data
-        assert path == "/"
+        self.archive_path = path
+        # The root filesystem is read-only, so the volume is the only place a
+        # file can be written.
+        assert path == "/workspace"
+        assert self.started, "the volume is only mounted once the container runs"
         return True
 
     def start(self) -> None:
@@ -254,7 +257,7 @@ def test_the_patch_is_applied_before_the_archive_is_uploaded(
 
     assert setup.archive is not None
     with tarfile.open(fileobj=io.BytesIO(setup.archive), mode="r") as archive:
-        member = archive.extractfile("workspace/app/pricing.py")
+        member = archive.extractfile("app/pricing.py")
         assert member is not None
         content = member.read().decode()
     assert "return round(amount_cents" in content
@@ -305,7 +308,14 @@ def test_an_unreachable_daemon_raises_sandbox_error(monkeypatch, sample_repo: Pa
     def refuse():
         raise RuntimeError("cannot connect to the Docker daemon")
 
+    class RefusingClient:
+        def __init__(self, *args, **kwargs) -> None:
+            raise RuntimeError("cannot connect to the Docker daemon")
+
+    # Both entry points are replaced: the Windows fallback opens the Docker Desktop
+    # pipe directly, which would otherwise reach a real daemon on this machine.
     monkeypatch.setattr(docker, "from_env", refuse)
+    monkeypatch.setattr(docker, "DockerClient", RefusingClient)
 
     with pytest.raises(SandboxError, match="not reachable"):
         DockerSandbox().verify(sample_repo, None, None)

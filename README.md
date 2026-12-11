@@ -267,6 +267,9 @@ Node image, so it runs in the Docker sandbox:
 python main.py --repo acme/notify-service --run-id 4823 --offline --sandbox docker
 ```
 
+With both images built, this prints `verification passed in docker`. The other two
+fixtures accept the same flag and verify in the Python image.
+
 Every recorded run is one PR-shaped story: the test that fails existed before the PR,
 the PR introduced the bug, and the patch fixes the cause rather than the assertion.
 
@@ -364,8 +367,10 @@ laptop without Docker. It creates a `--system-site-packages` virtualenv when the
 something to install, so the suite keeps the pytest already installed for the host
 interpreter. It is not a security boundary: treat it as running untrusted code. The
 Docker path is covered by unit tests against a fake daemon (hardening flags, two-phase
-split, install failure, patch-before-upload, timeout → kill → remove, missing image) and
-needs a real Docker host for an end-to-end run.
+split, install failure, patch-before-upload, timeout → kill → remove, missing image). It
+has also been run end to end against both images: all three recorded fixtures below
+report `verified` with the `docker` runner, and the `docker-sandbox` CI job repeats those
+three runs on every push.
 
 Build both images once:
 
