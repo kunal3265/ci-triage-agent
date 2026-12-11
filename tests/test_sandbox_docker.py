@@ -51,7 +51,6 @@ class FakeContainer:
     # -- docker API -------------------------------------------------------
     def put_archive(self, path: str, data: bytes) -> bool:
         self.archive = data
-        self.archive_path = path
         # The root filesystem is read-only, so the volume is the only place a
         # file can be written.
         assert path == "/workspace"
@@ -308,14 +307,13 @@ def test_an_unreachable_daemon_raises_sandbox_error(monkeypatch, sample_repo: Pa
     def refuse():
         raise RuntimeError("cannot connect to the Docker daemon")
 
-    class RefusingClient:
-        def __init__(self, *args, **kwargs) -> None:
-            raise RuntimeError("cannot connect to the Docker daemon")
+    def refuse_client(*args, **kwargs):
+        raise RuntimeError("cannot connect to the Docker daemon")
 
     # Both entry points are replaced: the Windows fallback opens the Docker Desktop
     # pipe directly, which would otherwise reach a real daemon on this machine.
     monkeypatch.setattr(docker, "from_env", refuse)
-    monkeypatch.setattr(docker, "DockerClient", RefusingClient)
+    monkeypatch.setattr(docker, "DockerClient", refuse_client)
 
     with pytest.raises(SandboxError, match="not reachable"):
         DockerSandbox().verify(sample_repo, None, None)

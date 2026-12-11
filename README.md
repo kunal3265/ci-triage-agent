@@ -368,9 +368,8 @@ something to install, so the suite keeps the pytest already installed for the ho
 interpreter. It is not a security boundary: treat it as running untrusted code. The
 Docker path is covered by unit tests against a fake daemon (hardening flags, two-phase
 split, install failure, patch-before-upload, timeout → kill → remove, missing image). It
-has also been run end to end against both images: all three recorded fixtures below
-report `verified` with the `docker` runner, and the `docker-sandbox` CI job repeats those
-three runs on every push.
+has also run end to end: all three recorded fixtures verify inside the containers, and
+the `docker-sandbox` CI job repeats them.
 
 Build both images once:
 

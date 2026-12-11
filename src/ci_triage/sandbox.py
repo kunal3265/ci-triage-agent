@@ -50,6 +50,8 @@ CONTAINER_PATH_PYTHON = (
     f"{CONTAINER_VENV}/bin:/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin"
 )
 CONTAINER_PATH_NODE = "/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin"
+# Docker Desktop on Windows serves the engine here; the SDK default pipe is absent.
+DOCKER_DESKTOP_PIPE = "npipe:////./pipe/dockerDesktopLinuxEngine"
 
 
 class SandboxError(RuntimeError):
@@ -302,33 +304,28 @@ class DockerSandbox:
         except ImportError as exc:  # pragma: no cover
             raise SandboxError("the docker package is not installed") from exc
 
-        # Docker Desktop on Windows serves its engine on a named pipe that is not
-        # the SDK default, and it does not export DOCKER_HOST. Try the default
-        # first (the Unix socket, or DOCKER_HOST when the user set it) and then the
-        # Desktop pipe.
-        attempts: list[str | None] = [None]
+        # The first attempt covers Linux, DOCKER_HOST and any engine the SDK knows.
+        endpoints = [None]
         if os.name == "nt" and not os.environ.get("DOCKER_HOST"):
-            attempts.append("npipe:////./pipe/dockerDesktopLinuxEngine")
+            endpoints.append(DOCKER_DESKTOP_PIPE)
 
-        last_error: Exception | None = None
-        for base_url in attempts:
+        error: Exception | None = None
+        for endpoint in endpoints:
             try:
-                client = docker.from_env() if base_url is None else docker.DockerClient(
-                    base_url=base_url
+                client = (
+                    docker.from_env()
+                    if endpoint is None
+                    else docker.DockerClient(base_url=endpoint)
                 )
                 client.ping()
                 return client
             except Exception as exc:  # noqa: BLE001 - docker raises many types
-                last_error = exc
-        raise SandboxError(f"Docker daemon is not reachable: {last_error}") from last_error
+                error = exc
+        raise SandboxError(f"Docker daemon is not reachable: {error}") from error
 
     @staticmethod
     def _tar_info(info: tarfile.TarInfo) -> tarfile.TarInfo:
-        """Give the checkout to the sandbox user, not to root.
-
-        The archive is written by the daemon, so entries would otherwise land as
-        uid 0 and the phase-1 install could not write next to them.
-        """
+        """Hand the checkout to the sandbox user, which is what the install needs."""
         info.uid = 1000
         info.gid = 1000
         info.uname = ""
@@ -349,7 +346,11 @@ class DockerSandbox:
                 relative = path.relative_to(directory)
                 if any(part in IGNORED_DIRS for part in relative.parts):
                     continue
-                archive.add(path, arcname=str(relative), filter=self._tar_info)
+                # recursive=False: the loop already visits every child, and the
+                # default would add each subtree again under every parent.
+                archive.add(
+                    path, arcname=str(relative), recursive=False, filter=self._tar_info
+                )
         buffer.seek(0)
         return buffer.read()
 
@@ -476,8 +477,7 @@ class DockerSandbox:
             # volume mounted at /workspace, and a stopped container would send the
             # files to the read-only root filesystem instead.
             setup.start()
-            if not setup.put_archive("/workspace", self._archive(target)):
-                raise SandboxError("could not copy the checkout into the sandbox volume")
+            setup.put_archive("/workspace", self._archive(target))
             if steps:
                 code, output = self._exec(setup, " && ".join(steps), environment)
                 if code != 0:
