@@ -137,9 +137,14 @@ class LLMDiagnoser:
     def diagnose(self, toolbox: TriageToolbox) -> Diagnosis:
         self._ensure_client()
 
-        from agents import Agent, Runner, function_tool, set_tracing_disabled
+        from agents import Agent, Runner, function_tool, set_default_openai_api, set_tracing_disabled
 
         set_tracing_disabled(True)
+        if self.settings.openai_base_url:
+            # A custom base URL points at an OpenAI-compatible server (Ollama, vLLM,
+            # a gateway). Most of them do not implement the Responses API, so use
+            # chat completions, which every one of them serves.
+            set_default_openai_api("chat_completions")
 
         agent = Agent(
             name="ci-triage",

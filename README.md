@@ -301,6 +301,29 @@ cp .env.example .env      # then fill in the values
 | `ALLOW_TEST_EDITS` | `false` by default: a patch may not touch test files, because weakening an assertion also turns the suite green |
 | `MAX_PATCH_LINES`, `MAX_LOG_CHARS`, `MAX_FILE_READS`, `MAX_VERIFY_ATTEMPTS` | Budgets |
 
+### A free model
+
+The agent speaks to any OpenAI-compatible endpoint, so a free API key is enough to
+try it without spending money. Google AI Studio gives a key with no card and no
+billing setup:
+
+```bash
+# .env
+OPENAI_API_KEY=<key from https://aistudio.google.com/apikey>
+OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+MODEL=gemini-2.5-flash      # use the model id your account lists
+```
+
+A custom `OPENAI_BASE_URL` makes the agent use the chat completions API instead of
+the OpenAI Responses API. OpenAI-compatible servers implement chat completions and
+rarely implement Responses, so this switch is what makes a gateway or a hosted free
+tier work at all.
+
+The free tier is rate limited, and it sees the log and the source file the run
+touches, because the model runs on someone else's machine. Check that before you
+send a private repository through it. Without any key the agent cannot run; use
+`--offline` for the recorded demo.
+
 ### Per-repository commands
 
 Detection is a guess, and some repositories need a different answer. A
