@@ -206,6 +206,12 @@ def test_dependencies_install_with_network_then_the_suite_runs_without(
     # The test command is detected, not hard-coded to this repository.
     assert runner_kwargs["command"][-1] == "python -m pytest -q"
 
+    # A login shell (/bin/sh -l) sources /etc/profile, which replaces PATH with
+    # the system one: pip then installs outside the venv and the suite runs
+    # without the project's dependencies.
+    assert setup.exec_calls[0]["command"][:2] == ["/bin/sh", "-c"]
+    assert runner_kwargs["command"][:2] == ["/bin/sh", "-c"]
+
     assert setup.started and runner.started
     assert setup.removed and runner.removed
     assert setup.archive, "the checkout must be uploaded into the shared volume"

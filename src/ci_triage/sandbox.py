@@ -389,6 +389,9 @@ class DockerSandbox:
             "PYTHONDONTWRITEBYTECODE": "1",
             "PIP_DISABLE_PIP_VERSION_CHECK": "1",
             "PIP_NO_INPUT": "1",
+            # A read-only system directory makes pip fall back to a user install
+            # under $HOME, which the next container cannot see. Fail instead.
+            "PIP_USER": "0",
         }
 
     def _install_steps(self, runtime: str, install_command: str | None) -> list[str]:
@@ -413,9 +416,11 @@ class DockerSandbox:
     ) -> tuple[int | None, str]:
         # coreutils' timeout keeps a hanging `npm install` from blocking the run;
         # exit code 124 means it fired.
-        wrapped = f"timeout {self.install_timeout_seconds} /bin/sh -lc {shlex.quote(command)}"
+        wrapped = f"timeout {self.install_timeout_seconds} /bin/sh -c {shlex.quote(command)}"
+        # Not `-l`: a login shell sources /etc/profile, which replaces PATH and
+        # drops the venv, so pip installs to the wrong interpreter.
         result = container.exec_run(
-            ["/bin/sh", "-lc", wrapped], environment=environment, workdir=workdir
+            ["/bin/sh", "-c", wrapped], environment=environment, workdir=workdir
         )
         exit_code = getattr(result, "exit_code", None)
         output = getattr(result, "output", b"") or b""
@@ -521,7 +526,7 @@ class DockerSandbox:
             # Phase 2: the suite, with the patch applied and no network at all.
             runner = client.containers.create(
                 image,
-                command=["/bin/sh", "-lc", command],
+                command=["/bin/sh", "-c", command],
                 working_dir=project_dir,
                 network_disabled=True,
                 volumes=mounts,

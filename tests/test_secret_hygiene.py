@@ -97,6 +97,7 @@ def test_sandbox_environments_never_inherit_host_secrets(
             "PYTHONDONTWRITEBYTECODE",
             "PIP_DISABLE_PIP_VERSION_CHECK",
             "PIP_NO_INPUT",
+            "PIP_USER",
             "CI",
             "TMPDIR",
             "LANG",
