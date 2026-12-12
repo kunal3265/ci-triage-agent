@@ -14,6 +14,7 @@ from pathlib import Path
 
 from .config import Settings
 from .diagnoser import ConfigurationError, LLMDiagnoser, ReplayDiagnoser
+from .model_client import ModelQuotaError
 from .github_gateway import GitHubError, GitHubService
 from .logging_utils import configure_logging
 from .mock_github import FixtureGateway
@@ -161,6 +162,9 @@ def _run_triage(args: argparse.Namespace, settings: Settings) -> int:
     except ConfigurationError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    except ModelQuotaError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
 
     if args.json:
         # ASCII only: a redirected Windows stdout uses cp1252 and would otherwise

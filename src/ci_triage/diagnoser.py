@@ -9,11 +9,14 @@ offline path tests the real plumbing rather than a shortcut.
 
 from __future__ import annotations
 
+import json
 import os
+import re
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Protocol, get_args
 
 from .log_parser import extract_error_locations, summarise_errors, to_repo_relative
+from .model_client import PatientClient
 from .models import AgentVerdict, FailureContext, PatchProposal, VerificationResult
 from .toolbox import TriageToolbox
 
@@ -79,7 +82,41 @@ Hard rules:
 - Base every claim on something you actually read in the log or the file. Do not invent line numbers."""
 
 
-def _render_prompt(context: FailureContext) -> str:
+VERDICT_JSON_HINT = """
+
+When you are done, reply with one JSON object and nothing else, with the keys
+"summary" (string), "category" (string) and "confidence" (number from 0 to 1).
+Read the source file with a tool before you answer. Do not guess at file contents."""
+
+
+def _json_object_from_text(text: str) -> dict | None:
+    """Return the first JSON object in ``text`` that looks like a verdict."""
+    candidates: list[str] = []
+    fenced = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
+    if fenced:
+        candidates.append(fenced.group(1))
+    start = text.find("{")
+    if start != -1:
+        depth = 0
+        for index in range(start, len(text)):
+            if text[index] == "{":
+                depth += 1
+            elif text[index] == "}":
+                depth -= 1
+                if depth == 0:
+                    candidates.append(text[start : index + 1])
+                    break
+    for candidate in candidates:
+        try:
+            data = json.loads(candidate)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(data, dict) and "summary" in data:
+            return data
+    return None
+
+
+def _render_prompt(context: FailureContext, *, json_verdict: bool = False) -> str:
     files = "\n".join(f"- {item.filename} ({item.status}, +{item.additions}/-{item.deletions})"
                       for item in context.changed_files) or "- (no pull request file list)"
     return f"""Failing workflow run to triage.
@@ -99,19 +136,70 @@ Trimmed log excerpt:
 {context.log_excerpt}
 ```
 
-Diagnose this failure and propose a verified fix."""
+Diagnose this failure and propose a verified fix.""" + (VERDICT_JSON_HINT if json_verdict else "")
+
+
+# Models invent their own category names ("bug", "deps", "assertion"). Map the
+# common ones onto the vocabulary the report uses instead of losing the whole
+# verdict to a validation error.
+CATEGORY_ALIASES: dict[str, str] = {
+    "bug": "logic_bug",
+    "logic_error": "logic_bug",
+    "code_bug": "logic_bug",
+    "rounding_bug": "logic_bug",
+    "test": "test_failure",
+    "tests": "test_failure",
+    "assertion": "test_failure",
+    "assertion_failure": "test_failure",
+    "flaky": "flaky_test",
+    "deps": "dependency",
+    "dependencies": "dependency",
+    "config": "configuration",
+    "env": "configuration",
+    "infra": "infrastructure",
+}
+
+
+def _verdict_from_mapping(data: dict) -> AgentVerdict | None:
+    """Build a verdict from a model's JSON, repairing the parts it got wrong."""
+    if not isinstance(data.get("summary"), str) or not data["summary"].strip():
+        return None
+    cleaned = {key: value for key, value in data.items() if key in AgentVerdict.model_fields}
+    allowed = set(get_args(AgentVerdict.model_fields["category"].annotation))
+    category = str(cleaned.get("category", "")).strip().lower().replace(" ", "_").replace("-", "_")
+    cleaned["category"] = category if category in allowed else CATEGORY_ALIASES.get(category, "unknown")
+    # A model may answer 0-100 where 0-1 is expected.
+    confidence = cleaned.get("confidence")
+    if isinstance(confidence, (int, float)) and not isinstance(confidence, bool) and confidence > 1:
+        cleaned["confidence"] = min(float(confidence) / 100.0, 1.0)
+    try:
+        return AgentVerdict(**cleaned)
+    except Exception:  # noqa: BLE001 - an unrepairable verdict is reported as unknown
+        return None
 
 
 def _verdict_from_output(output: object) -> AgentVerdict:
     if isinstance(output, AgentVerdict):
         return output
+    if isinstance(output, str):
+        text = output
+    elif output is None:
+        text = ""
+    else:
+        text = str(output)
+    data = _json_object_from_text(text)
+    if data is not None:
+        verdict = _verdict_from_mapping(data)
+        if verdict is not None:
+            return verdict
     if isinstance(output, dict):
-        try:
-            return AgentVerdict(**output)
-        except Exception:  # noqa: BLE001
-            pass
+        verdict = _verdict_from_mapping(output)
+        if verdict is not None:
+            return verdict
+    # Keep the words, drop the layout, so a report never shows a wall of JSON.
+    readable = " ".join(text.split())[:2_000]
     return AgentVerdict(
-        summary=str(output)[:2_000] if output else "The agent returned no verdict.",
+        summary=readable or "The agent returned no verdict.",
         category="unknown",
         confidence=0.0,
     )
@@ -134,38 +222,59 @@ class LLMDiagnoser:
         if self.settings.openai_base_url:
             os.environ.setdefault("OPENAI_BASE_URL", self.settings.openai_base_url)
 
+    def _model(self, chat_model_class):
+        """Return what to pass as ``Agent(model=...)``.
+
+        A custom base URL means an OpenAI-compatible server: it serves chat
+        completions, not the Responses API, so name the model type instead of
+        letting the SDK choose. Building the model here also keeps model ids
+        that contain a slash (``nvidia/...``, ``meta-llama/...``) intact: the
+        SDK reads the part before the slash as a provider name and rejects it.
+        """
+        if not self.settings.openai_base_url:
+            return self.settings.model
+        # Small quotas answer 429 with a "retry in Ns" body; the stock client
+        # ignores it and gives up inside a second.
+        return chat_model_class(
+            model=self.settings.model,
+            openai_client=PatientClient(
+                api_key=self.settings.openai_api_key,
+                base_url=self.settings.openai_base_url,
+            ),
+        )
+
     def diagnose(self, toolbox: TriageToolbox) -> Diagnosis:
         self._ensure_client()
 
-        from agents import Agent, Runner, function_tool, set_default_openai_api, set_tracing_disabled
+        from agents import Agent, OpenAIChatCompletionsModel, Runner, function_tool, set_tracing_disabled
 
         set_tracing_disabled(True)
-        if self.settings.openai_base_url:
-            # A custom base URL points at an OpenAI-compatible server (Ollama, vLLM,
-            # a gateway). Most of them do not implement the Responses API, so use
-            # chat completions, which every one of them serves.
-            set_default_openai_api("chat_completions")
 
         agent = Agent(
             name="ci-triage",
             instructions=INSTRUCTIONS,
-            model=self.settings.model,
+            model=self._model(OpenAIChatCompletionsModel),
             tools=[function_tool(tool) for tool in toolbox.as_tools()],
-            output_type=AgentVerdict,
+            output_type=AgentVerdict if self.settings.verdict_json_schema else None,
         )
+        prompt = _render_prompt(toolbox.context, json_verdict=not self.settings.verdict_json_schema)
 
         runner = getattr(Runner, "run_sync", None)
         if runner is None:  # pragma: no cover - older SDKs
             import asyncio
 
-            result = asyncio.run(Runner.run(agent, _render_prompt(toolbox.context),
+            result = asyncio.run(Runner.run(agent, prompt,
                                             max_turns=self.settings.max_agent_turns))
         else:
-            result = runner(agent, _render_prompt(toolbox.context),
+            result = runner(agent, prompt,
                             max_turns=self.settings.max_agent_turns)
 
         try:
             verdict = result.final_output_as(AgentVerdict)
+            # Without a structured output type the SDK hands back the raw text
+            # instead of raising, so check the type rather than trusting the cast.
+            if not isinstance(verdict, AgentVerdict):
+                raise TypeError("the run did not end in a structured verdict")
         except Exception:  # noqa: BLE001 - fall back to whatever came back
             verdict = _verdict_from_output(getattr(result, "final_output", None))
 

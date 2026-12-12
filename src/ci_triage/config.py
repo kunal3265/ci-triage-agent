@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     # Triages allowed to run at once. Each one starts containers and spends model
     # tokens, so a delivery flood must not fan out without a bound.
     max_concurrent_triages: int = Field(default=2, ge=1, le=32)
+    # Ask the endpoint for a JSON schema of the verdict. Some OpenAI-compatible
+    # models answer with JSON instead of calling a tool when a schema is attached
+    # (NVIDIA's catalogue does this), which stops the loop dead. Turn it off for
+    # those: the agent then asks for the verdict as JSON text and parses it.
+    verdict_json_schema: bool = True
 
     # Sandbox
     sandbox_mode: Literal["docker", "local"] = "docker"

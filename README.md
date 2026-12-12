@@ -129,7 +129,7 @@ demo/
   sample_repo_pagination/   catalog-service: three failing tests (off-by-one paging)
   sample_repo_node/         notify-service: one failing test (retry total)
   fixtures/                 three recorded runs: logs, diffs, verified patches
-tests/                      190 tests
+tests/                      207 tests
 evals/run_evals.py          22-case benchmark, replay and live modes
 evals/harvest.py            builds a labelled dataset from public failed runs
 evals/score.py              verified-fix / location / false-verified metrics
@@ -311,7 +311,7 @@ billing setup:
 # .env
 OPENAI_API_KEY=<key from https://aistudio.google.com/apikey>
 OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
-MODEL=gemini-2.5-flash      # use the model id your account lists
+MODEL=gemini-flash-latest   # use the model id your account lists
 ```
 
 A custom `OPENAI_BASE_URL` makes the agent use the chat completions API instead of
@@ -319,10 +319,31 @@ the OpenAI Responses API. OpenAI-compatible servers implement chat completions a
 rarely implement Responses, so this switch is what makes a gateway or a hosted free
 tier work at all.
 
-The free tier is rate limited, and it sees the log and the source file the run
-touches, because the model runs on someone else's machine. Check that before you
-send a private repository through it. Without any key the agent cannot run; use
+The free tier is rate limited to a few requests per minute. When the server says
+how long to wait, the agent waits that long and carries on, so a small quota slows
+a run down instead of failing it. A run that is still refused says so and stops.
+
+The free tier sees the log and the source file the run touches, because the model
+runs on someone else's machine. Check that before you send a private repository
+through it. Without any key the agent cannot run; use
 `--offline` for the recorded demo.
+
+### Other vendors
+
+Any OpenAI-compatible endpoint works, and model ids with a slash (`nvidia/...`,
+`meta-llama/...`) go through unchanged. Some catalogues need one more setting:
+they answer with JSON instead of calling a tool when a JSON schema is attached,
+which stops the tool loop after one turn. NVIDIA's hosted endpoint does this, so
+set `VERDICT_JSON_SCHEMA=false` there. The agent then asks for the verdict as
+JSON text and reads it from the reply.
+
+```bash
+# .env
+OPENAI_API_KEY=<nvapi key from https://build.nvidia.com>
+OPENAI_BASE_URL=https://integrate.api.nvidia.com/v1
+MODEL=nvidia/nemotron-3.5-super-vl-120b-a12b
+VERDICT_JSON_SCHEMA=false
+```
 
 ### Per-repository commands
 
@@ -474,7 +495,7 @@ repository root even when the package is imported from `site-packages`.
 ## Tests
 
 ```bash
-python -m pytest          # 190 tests
+python -m pytest          # 207 tests
 ```
 
 | Area | Covered |
