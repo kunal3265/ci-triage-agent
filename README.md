@@ -275,6 +275,14 @@ fixtures accept the same flag and verify in the Python image.
 Every recorded run is one PR-shaped story: the test that fails existed before the PR,
 the PR introduced the bug, and the patch fixes the cause rather than the assertion.
 
+### A real run
+
+The runs above replay a recorded diagnosis. The tool also ran against its own
+repository, on a failing workflow made on purpose, with a real model and a real Docker
+sandbox. It found the cause, proved the patch and wrote a report:
+[docs/example-report.md](docs/example-report.md). Nothing in that file was edited by
+hand.
+
 ## Running against a real repository
 
 ```bash
