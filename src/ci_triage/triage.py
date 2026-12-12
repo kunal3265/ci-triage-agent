@@ -78,6 +78,13 @@ class TriageService:
             report.report_markdown = build_report_markdown(report)
             return report
 
+        # A sandbox that is not ready stops the run here. The alternative is to
+        # find out after the model has read files and drafted a patch, which costs
+        # model calls and ends in "could not verify".
+        check = getattr(self.sandbox, "ensure_ready", None)
+        if callable(check):
+            check()
+
         temporary: list[Path] = []
         workspace_ready: dict[str, Path] = {}
 

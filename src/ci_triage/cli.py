@@ -20,6 +20,7 @@ from .logging_utils import configure_logging
 from .mock_github import FixtureGateway
 from .models import TriageReport
 from .project import PYTHON_RUNTIME, detect
+from .sandbox import SandboxError
 from .triage import RepositoryNotAllowed, TriageService
 
 
@@ -154,6 +155,9 @@ def _run_triage(args: argparse.Namespace, settings: Settings) -> int:
     try:
         report = service.run(repo, run_id, post_comment=False if args.no_comment else None)
     except RepositoryNotAllowed as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except SandboxError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     except (GitHubError, FileNotFoundError, KeyError) as exc:

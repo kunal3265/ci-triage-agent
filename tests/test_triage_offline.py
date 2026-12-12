@@ -6,10 +6,54 @@ import pytest
 
 from ci_triage.diagnoser import ReplayDiagnoser
 from ci_triage.models import TriageStatus
-from ci_triage.sandbox import LocalSandbox
+from ci_triage.sandbox import LocalSandbox, SandboxError
 from ci_triage.triage import RepositoryNotAllowed, TriageService
 
 RUNS = [("acme/pricing-service", 4821), ("acme/catalog-service", 4822)]
+
+
+class _NotReadySandbox:
+    """Stands in for Docker with the engine stopped."""
+
+    name = "docker"
+
+    def ensure_ready(self) -> None:
+        raise SandboxError(
+            "Docker is not running, so the patch cannot be verified. Start Docker "
+            "Desktop and run again, or use --sandbox local."
+        )
+
+    def run(self, *args, **kwargs):  # pragma: no cover - must not be reached
+        raise AssertionError("a sandbox that is not ready must not be used")
+
+
+class _SilentDiagnoser:
+    name = "none"
+
+    def __init__(self) -> None:
+        self.called = False
+
+    def diagnose(self, toolbox):  # pragma: no cover - must not be reached
+        self.called = True
+        raise AssertionError("the model must not be asked when the sandbox is down")
+
+
+def test_a_run_stops_before_the_model_when_docker_is_off(gateway, local_settings) -> None:
+    diagnoser = _SilentDiagnoser()
+    service = TriageService(
+        local_settings,
+        gateway,
+        sandbox=_NotReadySandbox(),
+        diagnoser=diagnoser,
+        archive=False,
+    )
+
+    with pytest.raises(SandboxError) as caught:
+        service.run("acme/pricing-service", 4821)
+
+    assert "Docker is not running" in str(caught.value)
+    assert diagnoser.called is False
+    assert gateway.posted_comments == []
 
 
 def _service(gateway, settings, repo: str, run_id: int) -> TriageService:

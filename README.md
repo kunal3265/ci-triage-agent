@@ -437,6 +437,14 @@ in [SECURITY.md](SECURITY.md).
 | `docker` | Two containers share one throwaway volume. **Install** has network access; **verify** has none. Both: read-only root filesystem (the volume is the only writable path, since a read-only rootfs also blocks `put_archive`), `cap_drop: ALL`, `no-new-privileges`, user `1000:1000`, 1 GB / 1 CPU / 256 PID limits, hard timeout, containers and volume always removed | The supported mode for real runs |
 | `local` | **None.** The same two phases in a temporary copy, run with the host interpreter | The offline demo and CI on hosts without a Docker daemon |
 
+Before the model is asked anything, `docker` mode pings the daemon. Docker Desktop stops
+its engine when it idles, and a run that finds out later has spent model calls for a patch
+it cannot verify. With the engine off the command stops at once and prints one line:
+
+```text
+error: Docker is not running, so the patch cannot be verified. Start Docker Desktop and run again, or use --sandbox local.
+```
+
 Why two phases: a real suite cannot even import its dependencies before they exist, so
 install has to happen inside the environment. Giving it network access is the same trust
 the project's own CI already extends to third-party install scripts, and it keeps the

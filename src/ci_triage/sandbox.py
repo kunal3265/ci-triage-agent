@@ -334,6 +334,26 @@ class DockerSandbox:
                 error = exc
         raise SandboxError(f"Docker daemon is not reachable: {error}") from error
 
+    def ensure_ready(self) -> None:
+        """Check the daemon now, before the model is asked anything.
+
+        Docker Desktop stops its engine when it idles. A run that finds out later
+        has already spent model turns and can only report that it could not verify.
+        """
+        try:
+            import docker  # noqa: F401 - imported here so local mode needs no package
+        except ImportError as error:  # pragma: no cover
+            raise SandboxError(
+                "the docker package is not installed. Install it with: pip install docker"
+            ) from error
+        try:
+            self._client()
+        except SandboxError as error:
+            raise SandboxError(
+                "Docker is not running, so the patch cannot be verified. Start Docker "
+                "Desktop and run again, or use --sandbox local."
+            ) from error
+
     @staticmethod
     def _tar_info(info: tarfile.TarInfo) -> tarfile.TarInfo:
         """Hand the checkout to the sandbox user, which is what the install needs."""
