@@ -79,5 +79,4 @@ The same suite failed without the patch, so the failure is reproducible.
 </details>
 
 ---
-
 _Automated triage comment from `ci-triage-agent`. It cannot push commits or merge pull requests; apply the patch yourself if it looks right._
