@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ci-triage-agent"
-version = "0.1.0"
+version = "0.2.0"
 description = "Agent that diagnoses failed CI runs, verifies a fix in a sandbox and comments on the pull request"
 requires-python = ">=3.11"
 dependencies = [

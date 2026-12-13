@@ -4,6 +4,6 @@ Reads a failed GitHub Actions run, finds the root cause, proposes a patch,
 verifies it in an ephemeral sandbox and reports the result on the pull request.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = ["__version__"]

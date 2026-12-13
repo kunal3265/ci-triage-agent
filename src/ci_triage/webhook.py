@@ -21,6 +21,7 @@ from collections import OrderedDict
 from fastapi import BackgroundTasks, FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from . import __version__
 from .config import Settings, get_settings
 from .triage import TRIAGEABLE_CONCLUSIONS, TriageService
 
@@ -157,7 +158,7 @@ def create_app(
 
     app = FastAPI(
         title="ci-triage-agent",
-        version="0.1.0",
+        version=__version__,
         description="Diagnoses failed GitHub Actions runs and comments verified fixes.",
         # There is one endpoint, authenticated by an HMAC of the body. Publishing
         # /docs and /openapi.json adds an unauthenticated schema to a service that

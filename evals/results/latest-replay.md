@@ -5,7 +5,7 @@
 - Passed: 22
 - Failed: 0
 - Skipped: 0
-- Wall clock: 10.6s
+- Wall clock: 7.4s
 - Python: 3.14.2 on win32
 
 | Case | Area | What it checks | Result | Detail |
@@ -26,8 +26,8 @@
 | E14 | diff apply | a hunk whose context does not match is refused | PASS | rejected with a context mismatch |
 | E21 | environment | install and test commands are derived from the repository | PASS | python and node profiles |
 | E22 | safety | a failure that does not reproduce is never reported as fixed | PASS | green baseline blocked verification |
-| E15 | end to end | run 4821 is diagnosed and the fix verifies | PASS | verified in 1.0s |
-| E16 | end to end | run 4822 is diagnosed and the fix verifies | PASS | verified in 1.0s |
+| E15 | end to end | run 4821 is diagnosed and the fix verifies | PASS | verified in 0.7s |
+| E16 | end to end | run 4822 is diagnosed and the fix verifies | PASS | verified in 0.6s |
 | E17 | end to end | the demo suite fails before the patch and passes after | PASS | 2 failing -> 0 failing |
 | E18 | end to end | the report carries every documented section | PASS | 5 sections |
 | E19 | safety | a patch that does not fix the suite is never commented on | PASS | unverified patch withheld |

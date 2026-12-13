@@ -12,6 +12,7 @@ import json
 import sys
 from pathlib import Path
 
+from . import __version__
 from .config import Settings
 from .diagnoser import ConfigurationError, LLMDiagnoser, ReplayDiagnoser
 from .model_client import ModelQuotaError
@@ -29,6 +30,8 @@ def build_parser() -> argparse.ArgumentParser:
         prog="ci-triage-agent",
         description="Diagnose a failed GitHub Actions run and propose a verified fix.",
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}",
+                        help="print the version and exit")
     parser.add_argument("--repo", help="owner/repo of the failing workflow")
     parser.add_argument("--run-id", type=int, help="workflow run id")
     parser.add_argument("--offline", action="store_true",

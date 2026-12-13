@@ -129,7 +129,7 @@ demo/
   sample_repo_pagination/   catalog-service: three failing tests (off-by-one paging)
   sample_repo_node/         notify-service: one failing test (retry total)
   fixtures/                 three recorded runs: logs, diffs, verified patches
-tests/                      207 tests
+tests/                      211 tests
 evals/run_evals.py          22-case benchmark, replay and live modes
 evals/harvest.py            builds a labelled dataset from public failed runs
 evals/score.py              verified-fix / location / false-verified metrics
@@ -384,6 +384,7 @@ in `.ci-triage.json` for those.
 CLI, single run:
 
 ```bash
+python main.py --version                                   # print the version
 python main.py --repo owner/repo --run-id 12345            # diagnose and comment
 python main.py --repo owner/repo --run-id 12345 --no-comment
 python main.py --repo owner/repo --run-id 12345 --json
@@ -511,7 +512,7 @@ repository root even when the package is imported from `site-packages`.
 ## Tests
 
 ```bash
-python -m pytest          # 207 tests
+python -m pytest          # 211 tests
 ```
 
 | Area | Covered |
