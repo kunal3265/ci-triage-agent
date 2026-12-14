@@ -5,6 +5,11 @@ name: Dataset evaluation
 # container sandbox is exercised here even on a machine that has no Docker.
 on:
   workflow_dispatch:
+    inputs:
+      max_turns:
+        description: "Turn budget per case (the shipped default is 12)"
+        required: false
+        default: "12"
 
 permissions:
   contents: read
@@ -40,7 +45,7 @@ jobs:
           VERDICT_JSON_SCHEMA: "false"
           SANDBOX_MODE: docker
           POST_COMMENTS: "false"
-          MAX_AGENT_TURNS: "12"
+          MAX_AGENT_TURNS: ${{ inputs.max_turns }}
         run: python evals/run_dataset.py --dataset evals/dataset/cases.json
 
       - name: Score the reports
