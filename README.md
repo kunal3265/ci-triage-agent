@@ -129,10 +129,11 @@ demo/
   sample_repo_pagination/   catalog-service: three failing tests (off-by-one paging)
   sample_repo_node/         notify-service: one failing test (retry total)
   fixtures/                 three recorded runs: logs, diffs, verified patches
-tests/                      211 tests
+tests/                      218 tests
 evals/run_evals.py          22-case benchmark, replay and live modes
 evals/harvest.py            builds a labelled dataset from public failed runs
 evals/score.py              verified-fix / location / false-verified metrics
+evals/run_dataset.py        runs every case in a dataset, one process each
 evals/dataset/              harvested or hand-written cases (JSON)
 Dockerfile                  webhook service image (non-root, no secrets inside)
 Dockerfile.sandbox          pinned Python + pytest image used to install and verify
@@ -446,6 +447,14 @@ it cannot verify. With the engine off the command stops at once and prints one l
 error: Docker is not running, so the patch cannot be verified. Start Docker Desktop and run again, or use --sandbox local.
 ```
 
+The machine this project was written on has no Docker now: the Docker daemon and its
+Linux distribution were removed from it, and the image data with them. The container path
+is therefore not tested on that machine, and this README does not claim it is. It runs on
+GitHub's runners, which have a Docker daemon: the `docker-sandbox` job repeats the three
+recorded fixtures inside both images on every push, and the `Dataset evaluation` workflow
+runs the six harvested cases the same way. To use `--sandbox docker` on your own machine,
+install Docker Desktop first.
+
 Why two phases: a real suite cannot even import its dependencies before they exist, so
 install has to happen inside the environment. Giving it network access is the same trust
 the project's own CI already extends to third-party install scripts, and it keeps the
@@ -512,7 +521,7 @@ repository root even when the package is imported from `site-packages`.
 ## Tests
 
 ```bash
-python -m pytest          # 211 tests
+python -m pytest          # 218 tests
 ```
 
 | Area | Covered |
@@ -609,6 +618,58 @@ Three metrics, because one is not enough:
 Cases with no report are counted as `missing` rather than as failures, so a crashed run
 cannot quietly improve the score; `--min-cases` makes a too-small run exit non-zero.
 
+### Results on six harvested cases
+
+These numbers come from real runs in GitHub Actions, not from a claim. The container
+sandbox ran there because GitHub's runners have a Docker daemon. Each run used
+`--no-comment` (these are other people's pull requests) and a free model endpoint
+(`nvidia/nemotron-3.5-super-vl-120b-a12b`), so the cost was $0.00.
+
+The dataset holds six cases from two public repositories: three from `encode/httpx` and
+three from `pallets/click`, all of category `logic`. `pallets/flask` contributed none: all
+four candidate runs had no green run afterwards, so nothing could be labelled.
+
+| Metric | 12 turns, the shipped default | 32 turns |
+| --- | --- | --- |
+| Cases evaluated | 6 of 6 | 6 of 6 |
+| Verified fix rate | 0.0% (0 of 6) | 0.0% (0 of 6) |
+| File-location accuracy | n/a | n/a |
+| False-verified rate | n/a | n/a |
+| Root-cause file accuracy | n/a | n/a |
+| Mean duration | 52.26 s | 297.07 s |
+| Total cost | $0.0000 | $0.0000 |
+
+Run 1 is workflow run 49281984413 on commit `2ae34ff`; run 2 is workflow run
+49283397886 on commit `b964402` with `max_turns=32`. Run 1 output is copied verbatim into
+`evals/results/dataset.md`. A larger turn budget did not change the outcome.
+
+All twelve case runs ended with status `no_patch` and the note "the model reached the
+turn limit (N) without a final answer". The model never called `draft_patch`, so no patch
+existed to run: the two quality metrics are not applicable, not zero. In the run at 32
+turns the reports show what the model spent the budget on — file reads and searches —
+and one report says why it refused to patch:
+
+> I could not read the actual text at line 423 because `read_repository_file` truncates
+> `_client.py` around line 160, so the exact minimal patch is not determinable without
+> guessing; per the no-wrong-patch rule I am not submitting a fabricated fix.
+
+That is the honest reading: with this free model, on these six failures, the agent
+produced no patch inside either budget. The number measures the model and the current
+tool limits together. It does not measure how often a stronger model would be right.
+
+Reproduce it from the Actions tab: **Dataset evaluation → Run workflow** (optionally set
+`max_turns`). The job prints the table above into its summary and uploads the reports,
+the case logs and `evals/results/dataset.md` as an artifact. To run the same two steps by
+hand:
+
+```bash
+python evals/run_dataset.py --dataset evals/dataset/cases.json
+python evals/score.py --dataset evals/dataset/cases.json --reports reports
+```
+
+What these numbers do not cover: six cases, two repositories, one failure category, one
+free model, one runner, one day. Treat them as a first measurement, not a rating.
+
 ## Known limits
 
 - Verification only proves the tests in the repository pass. A patch can be green and
@@ -617,6 +678,11 @@ cannot quietly improve the score; `--min-cases` makes a too-small run exit non-z
   will be rejected by verification and never posted — but a patch that deletes coverage
   subtly enough to stay under the guard's markers would not be caught.
 - `local` sandbox mode is not isolated.
+- The `docker` sandbox is not tested on the machine this project was written on, because
+  that machine has no Docker. The `docker-sandbox` CI job is the only place it runs now.
+- On the six harvested cases the agent produced no patch at all, so the verified-fix rate
+  is 0% for that dataset. The reports show the tool budget spent on reading and searching;
+  the turn limit alone did not change it.
 - Private repositories need a token with log access; expired logs (90 days) cannot be
   recovered.
 - The cost estimate uses a small price table and reports `$0.0000` for unknown models
