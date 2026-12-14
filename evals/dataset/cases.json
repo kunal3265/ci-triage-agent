@@ -1,0 +1,242 @@
+{
+  "generated_at": "2026-12-13T03:12:57+00:00",
+  "repos": [
+    "pallets/flask",
+    "encode/httpx",
+    "pallets/click"
+  ],
+  "per_repo": 3,
+  "since_days": 90,
+  "cases": [
+    {
+      "id": "encode__httpx-47636473612",
+      "repo": "encode/httpx",
+      "run_id": 47636473612,
+      "workflow": "Test Suite",
+      "workflow_id": 1110601,
+      "branch": "fix/cookies-contains-cookieconflict",
+      "failed_sha": "36fd4024125e8fcedb9ebcf129b37c69000516b3",
+      "fixed_sha": "3cd9f9ffdffd78e89c2f2225451bc9ffc5e41254",
+      "failed_at": "2026-12-06T10:04:35Z",
+      "fixed_at": "2026-12-06T11:06:46Z",
+      "category": "logic",
+      "failing_jobs": [
+        "Python 3.11"
+      ],
+      "ground_truth_files": [
+        "httpx/_models.py"
+      ],
+      "ground_truth_test_files": [
+        "tests/models/test_cookies.py"
+      ],
+      "ground_truth_tests": [],
+      "change_size": 2
+    },
+    {
+      "id": "encode__httpx-47595689120",
+      "repo": "encode/httpx",
+      "run_id": 47595689120,
+      "workflow": "Test Suite",
+      "workflow_id": 1110601,
+      "branch": "fix/cookie-jar-copy-2875",
+      "failed_sha": "fd17dad9ec4b83e40746220f757326bdccbfcf01",
+      "fixed_sha": "6919caf0d7dea7db8ed989627ba58977326b0a0b",
+      "failed_at": "2026-12-06T01:57:14Z",
+      "fixed_at": "2026-12-07T19:56:38Z",
+      "category": "logic",
+      "failing_jobs": [
+        "Python 3.12"
+      ],
+      "ground_truth_files": [
+        "httpx/_client.py"
+      ],
+      "ground_truth_test_files": [],
+      "ground_truth_tests": [],
+      "change_size": 1
+    },
+    {
+      "id": "encode__httpx-45990683620",
+      "repo": "encode/httpx",
+      "run_id": 45990683620,
+      "workflow": "Test Suite",
+      "workflow_id": 1110601,
+      "branch": "feat/multipart-without-files-3396",
+      "failed_sha": "19c40efc430becd3815eccb9ce8bf7f5634e3fc7",
+      "fixed_sha": "e57e6c2fbc18dd9dfd39814f350e21ee5ef60ee0",
+      "failed_at": "2026-11-27T11:27:54Z",
+      "fixed_at": "2026-12-05T11:22:26Z",
+      "category": "logic",
+      "failing_jobs": [
+        "Python 3.14"
+      ],
+      "ground_truth_files": [
+        "httpx/_main.py"
+      ],
+      "ground_truth_test_files": [
+        "tests/test_content.py"
+      ],
+      "ground_truth_tests": [
+        "test_empty_request[asyncio]",
+        "test_empty_request[trio]",
+        "test_post",
+        "test_verbose",
+        "test_auth"
+      ],
+      "change_size": 2
+    },
+    {
+      "id": "pallets__click-48371594464",
+      "repo": "pallets/click",
+      "run_id": 48371594464,
+      "workflow": "Tests",
+      "workflow_id": 641345,
+      "branch": "parser-rewrite-2",
+      "failed_sha": "d6ca674d1b7dd2467edffbfca2b9842d603c93ea",
+      "fixed_sha": "50458fd1aa292b2ba79b9af0482c1d904bac8b63",
+      "failed_at": "2026-12-09T18:15:28Z",
+      "fixed_at": "2026-12-09T18:25:34Z",
+      "category": "logic",
+      "failing_jobs": [
+        "typing"
+      ],
+      "ground_truth_files": [
+        "src/click/core.py"
+      ],
+      "ground_truth_test_files": [],
+      "ground_truth_tests": [],
+      "change_size": 1
+    },
+    {
+      "id": "pallets__click-48370253098",
+      "repo": "pallets/click",
+      "run_id": 48370253098,
+      "workflow": "Tests",
+      "workflow_id": 641345,
+      "branch": "parser-rewrite-2",
+      "failed_sha": "769f3c37bdb77b8623752b9004ff9111a1356696",
+      "fixed_sha": "50458fd1aa292b2ba79b9af0482c1d904bac8b63",
+      "failed_at": "2026-12-09T18:08:50Z",
+      "fixed_at": "2026-12-09T18:25:34Z",
+      "category": "logic",
+      "failing_jobs": [
+        "typing",
+        "3.14",
+        "3.15t",
+        "Windows",
+        "3.11",
+        "3.12",
+        "PyPy",
+        "3.15",
+        "3.13",
+        "Mac"
+      ],
+      "ground_truth_files": [
+        "src/click/core.py"
+      ],
+      "ground_truth_test_files": [
+        "tests/test_deprecations.py"
+      ],
+      "ground_truth_tests": [
+        "test_unusable_name_names_the_release_that_refuses_it[keyword]",
+        "test_unusable_name_names_the_release_that_refuses_it[non-identifier]",
+        "tests/test_deprecations.py::test_unusable_name_names_the_release_that_refuses_it[keyword]",
+        "tests/test_deprecations.py::test_unusable_name_names_the_release_that_refuses_it[non-identifier]"
+      ],
+      "change_size": 2
+    },
+    {
+      "id": "pallets__click-48189899030",
+      "repo": "pallets/click",
+      "run_id": 48189899030,
+      "workflow": "pre-commit",
+      "workflow_id": 115253105,
+      "branch": "parser-rewrite-2",
+      "failed_sha": "7002b7526876b294c469c2bce74ec5ad81338439",
+      "fixed_sha": "769f3c37bdb77b8623752b9004ff9111a1356696",
+      "failed_at": "2026-12-08T23:46:38Z",
+      "fixed_at": "2026-12-09T18:08:51Z",
+      "category": "logic",
+      "failing_jobs": [
+        "main"
+      ],
+      "ground_truth_files": [
+        "src/click/core.py"
+      ],
+      "ground_truth_test_files": [],
+      "ground_truth_tests": [],
+      "change_size": 1
+    }
+  ],
+  "skipped": [
+    {
+      "repo": "pallets/flask",
+      "run_id": "37633292268",
+      "reason": "no green run afterwards"
+    },
+    {
+      "repo": "pallets/flask",
+      "run_id": "37632626982",
+      "reason": "no green run afterwards"
+    },
+    {
+      "repo": "pallets/flask",
+      "run_id": "37632508911",
+      "reason": "no green run afterwards"
+    },
+    {
+      "repo": "pallets/flask",
+      "run_id": "37631414474",
+      "reason": "no green run afterwards"
+    },
+    {
+      "repo": "encode/httpx",
+      "run_id": "48928166280",
+      "reason": "no source change (test_only)"
+    },
+    {
+      "repo": "encode/httpx",
+      "run_id": "48870125679",
+      "reason": "no source change (test_only)"
+    },
+    {
+      "repo": "encode/httpx",
+      "run_id": "48696338748",
+      "reason": "no source change (test_only)"
+    },
+    {
+      "repo": "encode/httpx",
+      "run_id": "48663363596",
+      "reason": "no source change (test_only)"
+    },
+    {
+      "repo": "encode/httpx",
+      "run_id": "48622231491",
+      "reason": "no source change (test_only)"
+    },
+    {
+      "repo": "encode/httpx",
+      "run_id": "48298635873",
+      "reason": "no green run afterwards"
+    },
+    {
+      "repo": "encode/httpx",
+      "run_id": "47524004352",
+      "reason": "no green run afterwards"
+    },
+    {
+      "repo": "encode/httpx",
+      "run_id": "47334112684",
+      "reason": "no source change (test_only)"
+    },
+    {
+      "repo": "encode/httpx",
+      "run_id": "47260605077",
+      "reason": "no source change (test_only)"
+    },
+    {
+      "repo": "encode/httpx",
+      "run_id": "46307152808",
+      "reason": "no green run afterwards"
+    }
+  ]
+}

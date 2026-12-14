@@ -1,0 +1,66 @@
+name: Dataset evaluation
+
+# Manual only: this spends model calls and twenty minutes of runner time, and it
+# is a measurement rather than a gate. The runner has a Docker daemon, so the
+# container sandbox is exercised here even on a machine that has no Docker.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dataset:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Runtime dependencies only: the suite runs inside the container.
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Build the sandbox images
+        run: |
+          docker build -f Dockerfile.sandbox -t ci-triage-sandbox:latest .
+          docker build -f Dockerfile.sandbox-node -t ci-triage-sandbox-node:latest .
+
+      # One process per case, --no-comment always: these are other people's
+      # pull requests. A free model endpoint is used, so the cost stays $0.
+      - name: Run the harvested cases
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL || 'https://integrate.api.nvidia.com/v1' }}
+          MODEL: ${{ vars.MODEL || 'nvidia/nemotron-3.5-super-vl-120b-a12b' }}
+          VERDICT_JSON_SCHEMA: "false"
+          SANDBOX_MODE: docker
+          POST_COMMENTS: "false"
+          MAX_AGENT_TURNS: "12"
+        run: python evals/run_dataset.py --dataset evals/dataset/cases.json
+
+      - name: Score the reports
+        if: always()
+        run: |
+          python evals/score.py \
+            --dataset evals/dataset/cases.json \
+            --reports reports \
+            --out evals/results/dataset.md
+
+      - name: Show the summary
+        if: always()
+        run: cat evals/results/dataset.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dataset-eval
+          path: |
+            reports/
+            evals/results/dataset.md
+            eval-logs/

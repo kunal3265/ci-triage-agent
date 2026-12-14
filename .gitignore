@@ -18,6 +18,7 @@ node_modules/
 
 # Runtime output
 reports/
+eval-logs/
 sandbox_work/
 *.log
 !demo/fixtures/*.log
