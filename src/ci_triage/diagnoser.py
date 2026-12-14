@@ -75,6 +75,10 @@ Method:
 5. Call verify_patch. If it fails, read the output and try a different minimal patch, up to the attempt limit.
 6. Finish with the structured verdict.
 
+Turns are limited. Every tool result stays in the conversation, so never call the same
+tool with the same arguments twice. After you have read the file that holds the
+failing line, write the patch and verify it; do not keep exploring.
+
 Hard rules:
 - Never edit .github/workflows, .env files, dependency manifests or test files to make the suite pass.
 - Never add a skip, xfail or ignore marker, and never loosen an assertion. A skipped test is not a fix.
@@ -260,14 +264,38 @@ class LLMDiagnoser:
         prompt = _render_prompt(toolbox.context, json_verdict=not self.settings.verdict_json_schema)
 
         runner = getattr(Runner, "run_sync", None)
-        if runner is None:  # pragma: no cover - older SDKs
-            import asyncio
+        try:
+            if runner is None:  # pragma: no cover - older SDKs
+                import asyncio
 
-            result = asyncio.run(Runner.run(agent, prompt,
-                                            max_turns=self.settings.max_agent_turns))
-        else:
-            result = runner(agent, prompt,
-                            max_turns=self.settings.max_agent_turns)
+                result = asyncio.run(Runner.run(agent, prompt,
+                                                max_turns=self.settings.max_agent_turns))
+            else:
+                result = runner(agent, prompt,
+                                max_turns=self.settings.max_agent_turns)
+        except Exception as error:  # noqa: BLE001 - one SDK failure has a report form
+            # The SDK raises MaxTurnsExceeded and discards the partial run, so there
+            # is no verdict to parse. A model that loops must still end in a report:
+            # a run the agent could not finish is a "no patch" answer, not a crash.
+            if type(error).__name__ != "MaxTurnsExceeded":
+                raise
+            return Diagnosis(
+                verdict=AgentVerdict(
+                    summary=(
+                        f"The agent used all {self.settings.max_agent_turns} turns without "
+                        "reaching a verdict, so it reported no patch."
+                    ),
+                    category="unknown",
+                    confidence=0.0,
+                ),
+                patch=getattr(toolbox, "patch", None),
+                verification=getattr(toolbox, "verification", None),
+                model=self.settings.model,
+                notes=[
+                    f"the model reached the turn limit ({self.settings.max_agent_turns}) "
+                    "without a final answer"
+                ],
+            )
 
         try:
             verdict = result.final_output_as(AgentVerdict)

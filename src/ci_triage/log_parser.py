@@ -51,6 +51,10 @@ _SIGNALS: tuple[tuple[re.Pattern[str], int], ...] = (
     (re.compile(r"\b(?:Connection refused|timed out|TimeoutError|deadlock detected)\b"), 6),
     (re.compile(r"\b(?:cancel(?:l)?ing statement due to|remaining connection slots|too many clients)\b"), 7),
     (re.compile(r"^\s*at\s+\S+\s+\(.*:\d+:\d+\)"), 5),
+    # Compiler and type-checker output (mypy, ruff, gcc, eslint): the only line that
+    # names the file and line is "path:line: error: ...". Without it the excerpt
+    # keeps the traceback-like context but loses the pointer to the file.
+    (re.compile(r"^[^\s:][^:\n]*:\d+(?::\d+)?:\s+(?:error|fatal error|warning)\b"), 9),
     (re.compile(r"\bexit code \d+\b", re.I), 3),
 )
 
@@ -61,6 +65,7 @@ _GO_FAIL = re.compile(r"^\s*--- FAIL: (\S+)")
 # TAP, which is what ``node --test`` writes when stdout is not a terminal.
 _TAP_FAIL = re.compile(r"^not ok \d+ - (.+)$")
 _PY_LOCATION = re.compile(r'^\s*File "([^"]+)", line (\d+)')
+_COMPILER_LOCATION = re.compile(r"^([^\s:][^:\n]*):(\d+)(?::\d+)?:\s+(?:error|fatal error|warning)\b")
 # pytest's short traceback form: ``tests/test_pricing.py:6: AssertionError``
 _PY_SHORT_LOCATION = re.compile(r"^([\w./\-]+\.\w+):(\d+):\s+\w*(?:Error|Exception)\b")
 _JS_LOCATION = re.compile(r"\(([\w./\-@]+\.\w+):(\d+):\d+\)")
@@ -207,6 +212,8 @@ def extract_error_locations(text: str) -> list[tuple[str, int | None]]:
         elif match := _JS_LOCATION.search(line):
             entry = (match.group(1), int(match.group(2)))
         elif match := _STACK_LOCATION.match(line):
+            entry = (match.group(1), int(match.group(2)))
+        elif match := _COMPILER_LOCATION.match(line.strip()):
             entry = (match.group(1), int(match.group(2)))
         else:
             continue

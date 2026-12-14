@@ -60,11 +60,16 @@ class _TextResult:
         return self.final_output
 
 
+class MaxTurnsExceeded(Exception):
+    """Same name as the SDK error the diagnoser has to turn into a report."""
+
+
 def _fake_agents_module(
     agents: list[types.SimpleNamespace],
     *,
     result: object | None = None,
     prompts: list[str] | None = None,
+    error: BaseException | None = None,
 ) -> types.ModuleType:
     module = types.ModuleType("agents")
     module.set_tracing_disabled = lambda flag: None
@@ -75,6 +80,8 @@ def _fake_agents_module(
     def run_sync(_agent, prompt, **_kwargs):
         if prompts is not None:
             prompts.append(prompt)
+        if error is not None:
+            raise error
         return result if result is not None else _Result()
 
     module.Runner = types.SimpleNamespace(run_sync=run_sync)
@@ -147,6 +154,28 @@ def test_a_model_that_cannot_do_tools_and_a_schema_can_switch_the_schema_off(mon
     assert '"summary"' in prompts[0]
     assert diagnosis.verdict.summary == "Round the amount."
     assert diagnosis.verdict.confidence == 0.7
+
+
+def test_a_model_that_runs_out_of_turns_produces_a_report_not_a_crash(monkeypatch) -> None:
+    monkeypatch.setitem(
+        sys.modules, "agents", _fake_agents_module([], error=MaxTurnsExceeded("Max turns (12) exceeded"))
+    )
+    settings = Settings(_env_file=None, openai_api_key="sk-test", model="gpt-4.1-mini")
+
+    diagnosis = LLMDiagnoser(settings).diagnose(_Toolbox())
+
+    assert diagnosis.verdict.category == "unknown"
+    assert diagnosis.verdict.confidence == 0.0
+    assert "12 turns" in diagnosis.verdict.summary
+    assert any("turn limit" in note for note in diagnosis.notes)
+
+
+def test_other_sdk_failures_are_not_hidden(monkeypatch) -> None:
+    monkeypatch.setitem(sys.modules, "agents", _fake_agents_module([], error=RuntimeError("boom")))
+    settings = Settings(_env_file=None, openai_api_key="sk-test")
+
+    with pytest.raises(RuntimeError, match="boom"):
+        LLMDiagnoser(settings).diagnose(_Toolbox())
 
 
 def test_the_default_endpoint_passes_the_model_name_through(monkeypatch) -> None:

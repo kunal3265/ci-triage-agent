@@ -13,12 +13,17 @@ import json
 from pathlib import Path
 from typing import Callable, Protocol
 
+from .log_parser import extract_error_locations, to_repo_relative
 from .models import FailureContext, PatchProposal, VerificationResult
 from .patch_guard import GuardResult, validate_patch
 from .redaction import redact
 
 DENIED_READS = (".env", ".pem", ".key", ".p12", ".npmrc", ".pypirc", "id_rsa", "id_ed25519")
 MAX_TOOL_RESULT_CHARS = 6_000
+# A large file does not fit in one tool result. When the log names a line, show the
+# code around it instead of the top of the file, where the bug is never located.
+READ_WINDOW_LINES = 60
+WINDOWED_FILE_LINES = 200
 
 
 class ToolBudgetExceeded(RuntimeError):
@@ -70,6 +75,11 @@ class TriageToolbox:
         self.verify_attempts = 0
         self.read_count = 0
         self._baseline_done = False
+        self._seen: set[str] = set()
+        self._error_lines: dict[str, int] = {}
+        for path, line in extract_error_locations(getattr(context, "log_excerpt", "") or ""):
+            if line is not None:
+                self._error_lines.setdefault(to_repo_relative(path), line)
 
     # -- tools -------------------------------------------------------------
 
@@ -81,6 +91,8 @@ class TriageToolbox:
                 When set, only matching lines and a little surrounding context are returned.
         """
         self._note("fetch_failed_logs", f"focus={focus!r}")
+        if repeat := self._repeat_error("fetch_failed_logs", focus):
+            return repeat
         logs = self.context.log_excerpt
         if not focus.strip():
             return _compact({"lines": logs.count("\n"), "log": logs})
@@ -128,6 +140,8 @@ class TriageToolbox:
             self._note("read_repository_file", f"{clean} -> denied")
             return _compact({"error": "that path is excluded from agent reads"})
 
+        if repeat := self._repeat_error("read_repository_file", clean):
+            return repeat
         if self.read_count >= self.settings.max_file_reads:
             raise ToolBudgetExceeded(
                 f"file read budget exhausted ({self.settings.max_file_reads} files)"
@@ -141,10 +155,23 @@ class TriageToolbox:
             return _compact({"error": str(exc)[:300], "path": clean})
 
         self.files_read.append(clean)
+        lines = content.split("\n")
+        target = self._error_lines.get(clean)
+        first = 1
+        payload: dict[str, object] = {"path": clean}
+        if target and len(lines) > WINDOWED_FILE_LINES:
+            first = max(1, min(target, len(lines)) - READ_WINDOW_LINES)
+            last = min(len(lines), first + 2 * READ_WINDOW_LINES)
+            lines = lines[first - 1 : last]
+            payload["window"] = (
+                f"lines {first}-{last} of {len(content.splitlines())}; "
+                f"the log points at line {target}"
+            )
         numbered = "\n".join(
-            f"{index:>4} | {line}" for index, line in enumerate(content.split("\n"), start=1)
+            f"{index:>4} | {line}" for index, line in enumerate(lines, start=first)
         )
-        return _compact({"path": clean, "content": numbered[: MAX_TOOL_RESULT_CHARS - 100]})
+        payload["content"] = numbered[: MAX_TOOL_RESULT_CHARS - 250]
+        return _compact(payload)
 
     def search_repository(self, query: str) -> str:
         """Find files whose path contains ``query`` (not a full-text search).
@@ -153,10 +180,21 @@ class TriageToolbox:
             query: Part of a filename or path, for example ``pricing`` or ``tests/test_order``.
         """
         self._note("search_repository", query)
+        if repeat := self._repeat_error("search_repository", query):
+            return repeat
         try:
             matches = self._search_files(query.strip(), 8)
         except Exception as exc:  # noqa: BLE001
             return _compact({"error": str(exc)[:300]})
+        if not matches:
+            # The model reads this as a failed full-text search and retries variants,
+            # which spends its turns. Say what the tool does instead.
+            return _compact({
+                "query": query,
+                "matches": [],
+                "hint": ("this searches file paths only, not file contents; open the file "
+                         "named in the log with read_repository_file"),
+            })
         return _compact({"query": query, "matches": matches})
 
     def draft_patch(self, unified_diff: str, explanation: str = "") -> str:
@@ -276,6 +314,23 @@ class TriageToolbox:
 
     def _note(self, tool: str, detail: str) -> None:
         self.audit.append(f"{tool}({detail})" if detail else tool)
+
+    def _repeat_error(self, tool: str, argument: str) -> str | None:
+        """Refuse an exact repeat and tell the model to use the result it has.
+
+        A free model that cannot find what it wants calls the same tool again with
+        the same argument until its turn budget is gone. Nothing in the workspace
+        changes during a run, so the second answer would be the first one again.
+        """
+        key = f"{tool}:{argument}"
+        if key not in self._seen:
+            self._seen.add(key)
+            return None
+        return _compact({
+            "unchanged": True,
+            "note": ("the same call was made before and the result is unchanged. Use the "
+                     "result you already have; draft a patch, or read a different file."),
+        })
 
     def as_tools(self) -> list[Callable[..., str]]:
         """Ordered tool list handed to the model."""

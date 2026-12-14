@@ -142,3 +142,29 @@ def test_collapse_repeats_shortens_identical_runs() -> None:
 )
 def test_to_repo_relative(path: str, expected: str) -> None:
     assert to_repo_relative(path) == expected
+
+
+def test_a_type_checker_error_keeps_the_file_and_line() -> None:
+    """mypy and friends name the file only in ``path:line: error:`` lines.
+
+    Without that line the excerpt keeps a stray code fragment and no pointer, so
+    the model hunts the repository until it runs out of turns.
+    """
+    raw = "\n".join([
+        "typing: commands[0]> mypy",
+        "src/click/core.py:1528: error: Incompatible types in assignment  [assignment]",
+        "                        for other in arg_params:",
+        "                        ^",
+        "Found 1 error in 1 file (checked 29 source files)",
+        "##[error]Process completed with exit code 1.",
+    ])
+
+    excerpt = trim_log(raw)
+
+    assert "src/click/core.py:1528: error:" in excerpt
+    assert ("src/click/core.py", 1528) in extract_error_locations(raw)
+
+
+def test_a_compiler_error_line_gives_a_repository_path() -> None:
+    raw = "src/app.js:12:4: error: 'value' is assigned but never used"
+    assert extract_error_locations(raw) == [("src/app.js", 12)]
